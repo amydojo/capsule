@@ -1,8 +1,143 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CAPSULE / PRESS — Resin Studio</title><style>
-:root{--capsule-black:#111011;--capsule-cream:#F4F0E7;--capsule-paper:#EEE8DD;--capsule-hairline:#D8CFC0;--capsule-muted:#7D766C;--capsule-red:#983931;--capsule-blue-gray:#43515A;--capsule-green:#7F8B63}*{box-sizing:border-box}body{margin:0;color:var(--capsule-black);background:var(--capsule-cream);font:14px system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button,label.file{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,label.file:focus-within{outline:2px solid var(--capsule-red);outline-offset:3px}button:disabled{opacity:.42;cursor:default}[hidden]{display:none!important}header{max-width:1420px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:22px 36px 15px;border-bottom:1px solid var(--capsule-hairline);gap:18px}.word{font-size:20px;font-weight:650;letter-spacing:-.055em}.dot{display:inline-block;width:7px;height:7px;background:var(--capsule-red);border-radius:50%;margin-left:6px}.micro{font:10px/1.5 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--capsule-muted)}header a{color:var(--capsule-black);text-decoration:none;border-bottom:1px solid var(--capsule-muted);font-size:12px}main{max-width:1420px;margin:auto;padding:30px 36px 48px}.headline{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:22px}h1{font-size:clamp(42px,6vw,88px);font-weight:400;letter-spacing:-.075em;line-height:.91;margin:7px 0 0}h2{font-size:27px;font-weight:450;letter-spacing:-.035em;margin:8px 0 12px}h3{font-weight:550;margin:0;font-size:14px}.nav{display:flex;border-block:1px solid var(--capsule-hairline);margin-bottom:20px}.nav button{flex:1;background:none;border:0;border-right:1px solid var(--capsule-hairline);min-height:48px;text-align:left;padding:0 15px}.nav button:last-child{border-right:0}.nav button[aria-pressed=true]{background:var(--capsule-black);color:var(--capsule-cream)}.nav small{float:right;font:10px monospace;opacity:.65}.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,.8fr);gap:26px;align-items:start}.visual{position:sticky;top:14px;min-width:0}.stage{position:relative;aspect-ratio:520/540;background:#bdb5a6;overflow:hidden;border:1px solid #b6ac9c;display:grid;place-items:center}.stage canvas{width:100%;height:100%;object-fit:contain;display:block;touch-action:none}.stage svg{width:100%;height:100%;display:block}.stageTag{position:absolute;top:13px;left:13px;pointer-events:none;color:#3e3830}.stageTag.right{left:auto;right:13px;text-align:right}.stageFoot{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--capsule-hairline);gap:12px}.stageFoot input{width:150px}.panel{min-width:0}.section{border-bottom:1px solid var(--capsule-hairline);padding:14px 0}.section:first-child{padding-top:0}.line{display:flex;align-items:center;justify-content:space-between;gap:10px}.choices{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.choices button,.secondary,.file,.record{min-height:44px;background:transparent;border:1px solid #c8bfb1;padding:9px 12px;border-radius:4px}.choices button[aria-pressed=true],.record[aria-pressed=true]{border-color:var(--capsule-black);background:#e4ded2}.choices .swatch{min-height:40px;width:40px;border-radius:50%;padding:0;border:2px solid var(--capsule-cream);box-shadow:0 0 0 1px #b5ad9f}.choices .swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--capsule-red)}input[type=range]{width:100%;accent-color:var(--capsule-red)}input[type=text],select{width:100%;min-height:43px;background:#fff7;border:1px solid var(--capsule-hairline);border-radius:3px;padding:9px 10px}label.field{display:block;font-size:12px;margin:10px 0}.field span{display:block;margin-bottom:5px}.primary{width:100%;border:0;background:var(--capsule-black);color:#fff;min-height:50px;border-radius:4px;padding:12px;font-weight:600}.primary.signal{background:var(--capsule-red)}.file{display:inline-flex;align-items:center;position:relative}.file input{position:absolute;opacity:0;width:1px;height:1px}.status{font:11px/1.55 monospace;min-height:34px;color:#6f6254;margin-top:12px;overflow-wrap:anywhere}.muted{color:#6d665c;line-height:1.6}.record{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;margin-bottom:6px}.record strong,.record small{display:block}.record small{font:10px monospace;color:var(--capsule-muted);margin-top:4px}.record>span:last-child{font:10px monospace;text-align:right;color:var(--capsule-red)}progress{width:100%;height:12px;accent-color:var(--capsule-red)}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.statgrid div{border-top:1px solid var(--capsule-hairline);padding-top:9px}.statgrid strong{font-size:21px;font-weight:400;display:block}.textrow{display:grid;grid-template-columns:1fr auto;gap:5px}.notice{font-size:11px;line-height:1.5;color:var(--capsule-muted)}footer{max-width:1420px;margin:auto;padding:20px 36px;border-top:1px solid var(--capsule-hairline);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}@media(max-width:760px){header{padding:16px}main{padding:20px 16px 32px}.headline{margin-bottom:15px}.headline .micro:last-child{max-width:100px;text-align:right}.layout{display:flex;flex-direction:column;gap:12px}.visual{position:static;width:100%}.panel{width:100%}.stage{aspect-ratio:520/540}.nav button{padding:0 8px;font-size:12px}.nav small{float:none;display:inline-block;margin-left:3px}.stageTag{font-size:9px}.stageFoot{font-size:9px}footer{padding:16px}}
-
-.stage #object3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;background:radial-gradient(ellipse at 48% 40%,#e9e2d6,#b2a899)}.orbit{padding:10px 0;display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center}.orbit label{font-size:11px}.orbit button{font-size:11px;min-height:44px}.hold{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}.hold label{font-size:12px}.hold button{font-size:12px}.stage #object3d[hidden]{display:none!important}
-.depthLine{display:flex;justify-content:space-between;align-items:center;font-size:12px}.stage #object3d{background:#d4cec1}.layernote{font-size:11px;color:#73695d;margin:6px 0 10px}</style><link rel="stylesheet" href="./bench.css"></head><body><header><div><span class="word">CAPSULE</span><i class="dot"></i><div class="micro">PRESS / RESIN STUDIO &nbsp; 004</div></div><a href="https://github.com/amydojo/capsule">CAPSULE / PRESS</a></header><main><div class="headline"><div><div class="micro" style="color:#983931">PRESS / MATERIAL 004</div><h1>Resin studio.</h1></div><div class="micro">Deposit.<br>Cast. Preserve.</div></div><nav class="nav" aria-label="Studio"><button id="benchTab" aria-pressed="true">Workbench</button><button id="chamberTab" aria-pressed="false">Chamber <small id="chamberCount">0</small></button><button id="vaultTab" aria-pressed="false">Vault <small id="vaultCount">0</small></button></nav><div class="layout"><section class="visual"><div class="stage" id="stage"><svg id="fallback" viewBox="0 0 520 540" role="img" aria-label="Opal resin tag in a silicone mold"><defs><radialGradient id="bg"><stop stop-color="#e5dfd5"/><stop offset="1" stop-color="#a49b8d"/></radialGradient><linearGradient id="op" x2="1" y2="1"><stop stop-color="#f7f4f2"/><stop offset=".4" stop-color="#c3d8d8"/><stop offset=".7" stop-color="#d9b9df"/><stop offset="1" stop-color="#7c7897"/></linearGradient></defs><rect width="520" height="540" fill="url(#bg)"/><rect x="92" y="45" width="336" height="447" rx="73" fill="#77737b" stroke="#a6a2aa" stroke-width="2"/><rect x="114" y="68" width="292" height="384" rx="65" fill="url(#op)" stroke="#fff9" stroke-width="5"/><circle cx="260" cy="102" r="13" fill="#4a4950"/><path d="M146 140Q130 166 134 221" fill="none" stroke="#fff8" stroke-linecap="round" stroke-width="7"/></svg><canvas id="preview" width="520" height="540" hidden aria-label="Live resin material preview"></canvas><canvas id="object3d" width="780" height="810" hidden aria-label="Rotatable three-dimensional pressing"></canvas><span class="stageTag micro" id="stageLabel">WORKBENCH / LIVE MATERIAL</span><span class="stageTag right micro" id="phaseLabel">UNCURED</span></div><div class="stageFoot"><button class="secondary" id="zoom">1×</button><span class="micro"><span id="hint">Drag an inclusion or turn the mold</span></span><label class="micro">Light <input id="angle" type="range" min="-90" max="90" value="0"></label></div><div class="hold"><button id="inspect3d" class="secondary" hidden>Examine resin in 3D</button></div><div class="orbit" id="orbitControls" hidden><label>Yaw<input id="yaw" type="range" min="-180" max="180" value="17"></label><label>Pitch<input id="pitch" type="range" min="-83" max="83" value="-10"></label><button id="resetOrbit" class="secondary">Reset</button></div><p class="notice">Simulated resin · Images stay on this device.</p></section><section class="panel">
-<div id="benchPanel"><div id="tools"><button>Mold</button><button>Mix</button><button>Embed</button><button>Cast</button></div><section class="section"><div class="micro">01 / MOLD</div><h2>Choose a vessel.</h2><div id="moldOptions" class="choices"></div><label class="field"><span>Pressing name</span><input id="name" type="text" maxlength="80" value="Untitled pressing"></label></section><section class="section"><div class="micro">02 / MATERIAL</div><h2>Mix the substance.</h2><div id="matOptions" class="choices"></div><div id="pigments" class="choices"></div><label class="field">Optical density<input id="density" type="range" min="0" max="100" value="45"></label><label class="field">Mica / shimmer<input id="sparkle" type="range" min="0" max="100" value="38"></label><label class="field">Trapped air<input id="bubbles" type="range" min="0" max="100" value="38"></label><div class="line"><button class="secondary" id="stir">Stir mixture</button><span class="micro" id="stirCount">0 turns</span></div></section><section class="section"><div class="micro">03 / INCLUSIONS</div><h2>Something to keep.</h2><div class="choices"><label class="file">Upload image<input id="photo" type="file" accept="image/*"></label><button id="remyAdd">Remy / BOX</button><button id="chainAdd">Gold chain</button><button id="beadAdd">Pearl</button><button id="eyeAdd">Evil eye</button></div><div class="textrow"><input id="textInput" type="text" placeholder="A word, a memory…" maxlength="28"><button class="secondary" id="textAdd">Embed</button></div><div id="objects" class="choices"></div><div id="objControls" hidden><label class="field">Scale<input id="size" type="range" min="35" max="180" value="100"></label><label class="field">Rotation<input id="rotation" type="range" min="-180" max="180" value="0"></label><label class="field">Horizontal position<input id="posX" type="range" min="-66" max="66" value="0"></label><label class="field">Vertical position<input id="posY" type="range" min="-65" max="65" value="0"></label><div class="depthLine"><label for="depth">Suspension depth</label><span id="depthValue" class="micro">50%</span></div><input id="depth" type="range" min="0" max="100" value="50"><p class="layernote">Back to front · visible in the dimensional examination.</p><button class="secondary" id="removeObj">Remove inclusion</button></div></section><section class="section"><div class="micro">04 / CAST</div><h2>Set the matter.</h2><div class="line"><div class="choices"><button id="empty">Empty mold</button><button id="pour">Pour resin</button><button id="layerPour">Pour ⅓ layer</button></div><span id="volume" class="micro">100%</span></div><div id="layerCount" class="micro">Single pour</div><p class="layernote">For layered color: empty mold, pour a layer, change pigment, repeat. Up to three recorded pours.</p><label class="field"><span>Digital curing window</span><select id="duration"><option value="0">Instant / laboratory</option><option value="300000" selected>5 minutes</option><option value="3600000">1 hour</option><option value="28800000">Overnight / 8 hours</option></select></label><button class="primary signal" id="cast">Cast into chamber</button></section></div>
-<div id="chamberPanel" hidden><div class="micro">PRESERVATION CHAMBER / ACTIVE CASTS</div><h2>Matter settling.</h2><div id="chamberList"></div><div id="chamberDetail" hidden><section class="section"><div class="line"><span id="timeLeft" class="muted"></span><strong id="percent">0%</strong></div><progress id="progress" max="1" value="0"></progress><div class="statgrid"><div><div class="micro">Conversion</div><strong id="conversion">0%</strong></div><div><div class="micro">Mobility</div><strong id="mobility">100%</strong></div></div><p class="notice">Elapsed time reconstructs the evolving material state. No background processing required.</p><button class="primary signal" id="release" disabled>Demold pressing</button><div class="choices"><button id="newCast">Make another cast</button></div></section></div></div>
-<div id="vaultPanel" hidden><label class="file">Recover pressing JSON<input type="file" id="importRecord" accept=".json,application/json"></label><div class="micro">VAULT / RELEASED PRESSINGS</div><h2>Objects kept.</h2><div id="vaultList"></div><div id="vaultDetail" hidden><section class="section"><span class="micro" id="recordId"></span><h2 id="recordTitle"></h2><p class="muted" id="recordDate"></p><p class="notice" id="recordRecipe"></p><div class="choices"><button id="png">Photograph PNG</button><button id="json">Export recipe + record</button><button id="delete">Remove local pressing</button></div></section></div></div><div class="status" id="status" role="status">Static studio ready. Interactive engine initializing.</div></section></div><noscript><p>Enable JavaScript to mix, cast and preserve your relics.</p></noscript></main><footer class="micro"><span>MAPO DOFU™ INDUSTRIES / CAPSULE / PRESS 004</span><span>Local research edition · Frame Atlas material vocabulary</span></footer><script src="./object.js"></script><script type="module" src="./studio.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>CAPSULE · Resin studio</title>
+    <link rel="stylesheet" href="./bench.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>CAPSULE <i></i></strong><small id="mode">Resin studio</small
+        ><button id="archive">Vault</button>
+      </header>
+      <section id="stage">
+        <div id="surface">
+          <canvas id="preview" width="520" height="540" hidden></canvas
+          ><canvas id="object3d" hidden aria-label="Resin specimen"></canvas>
+        </div>
+        <button id="home" aria-label="Reset angle and magnification">1×</button>
+        <button id="lift">Lift out</button>
+        <output id="status" role="status">Preparing the studio…</output>
+        <button id="selection" hidden></button>
+      </section>
+      <section id="desk">
+        <div id="bench">
+          <div class="line title">
+            <select id="material" aria-label="Resin">
+              <option>Clear</option>
+              <option>Milk</option>
+              <option>Opal</option>
+            </select>
+            <select id="mold" aria-label="Mold">
+              <option>Tag</option>
+              <option>Card</option>
+              <option>Orb</option>
+              <option>Droplet</option>
+            </select>
+            <button id="tune" aria-label="Adjust the mix">
+              Mix <span>＋</span>
+            </button>
+          </div>
+          <div class="line" id="pigments">
+            <button id="stir">Stir ↻</button>
+          </div>
+          <div id="tray">
+            <button data-kind="remy">
+              <img src="./remy-box.svg" alt="" />Remy
+            </button>
+            <button data-kind="chain">
+              <svg viewBox="0 0 48 36">
+                <g
+                  fill="none"
+                  stroke="#97642f"
+                  stroke-width="4"
+                  transform="rotate(-26 24 18)"
+                >
+                  <ellipse cx="14" cy="18" rx="10" ry="6" />
+                  <ellipse cx="34" cy="18" rx="10" ry="6" />
+                  <path d="M16 18h16" />
+                </g>
+                <g
+                  fill="none"
+                  stroke="#f7d89a"
+                  stroke-width="1.7"
+                  transform="rotate(-26 24 18)"
+                >
+                  <ellipse cx="14" cy="17" rx="10" ry="6" />
+                  <ellipse cx="34" cy="17" rx="10" ry="6" />
+                  <path d="M16 17h16" />
+                </g></svg
+              >Chain
+            </button>
+            <button data-kind="bead"><em class="pearl"></em>Pearl</button>
+            <button data-kind="eye"><em class="eye"></em>Eye</button>
+            <button id="image">
+              <svg
+                viewBox="0 0 40 40"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+              >
+                <rect x="5" y="7" width="30" height="26" rx="4" />
+                <circle cx="14" cy="15" r="3" />
+                <path d="M6 29l9-7 5 3 7-8 8 10" /></svg
+              >Photo
+            </button>
+            <button id="type"><em>Aa</em>Text</button>
+          </div>
+          <div class="line foot">
+            <button id="empty"><small id="volume"></small>Empty</button>
+            <button id="pour">
+              <svg viewBox="0 0 76 76">
+                <circle cx="38" cy="38" r="35" pathLength="100" /></svg
+              ><span id="action">Hold to pour</span>
+            </button>
+            <label
+              ><small>Cure</small
+              ><select id="duration">
+                <option value="0">Instant</option>
+                <option value="300000">5 min</option>
+                <option value="3600000">1 hour</option>
+                <option value="28800000">8 hours</option>
+              </select></label
+            >
+          </div>
+        </div>
+        <div id="kept" hidden>
+          <small id="serial"></small>
+          <h1 id="record"></h1>
+          <p id="info"></p>
+          <div id="curing">
+            <progress max="1"></progress
+            ><button id="release">Pull up to demold ↑</button>
+          </div>
+          <div class="line" id="exports">
+            <button id="png">Photograph</button
+            ><button id="json">Export JSON</button
+            ><button id="remove">Delete</button>
+          </div>
+          <div class="line"><button id="fresh">New cast ＋</button></div>
+        </div>
+      </section>
+      <dialog id="sheet">
+        <div class="line">
+          <small id="caption"></small><button id="done">Done</button>
+        </div>
+        <div id="fields"></div>
+      </dialog>
+      <input hidden type="file" id="photo" accept="image/*" /><input
+        hidden
+        type="file"
+        id="importRecord"
+        accept=".json,application/json"
+      />
+    </main>
+    <script src="./object.js"></script>
+    <script type="module" src="./studio.js"></script>
+  </body>
+</html>

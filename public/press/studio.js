@@ -16,10 +16,10 @@ function engine(){
  "use strict";
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
  const KEY="capsule.press.resin.v1",molds=["Tag","Card","Orb","Droplet"],materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
- const newDraft=()=>({title:"Untitled pressing",mold:"Tag",material:"Opal",pigment:colors[1],density:.45,sparkle:.38,bubbles:.38,stir:0,fill:1,layers:[],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
- let inspect=false,inspector=null,yaw=.3,pitch=-.18,orbitDrag=null;
- let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,drag=null,animating=false,storageOK=true,raf=0,photoCache=new Map();
- const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){$("status").textContent=t}
+ const newDraft=()=>({title:"Untitled pressing",mold:"Tag",material:"Opal",pigment:colors[1],density:.45,sparkle:.38,bubbles:.38,stir:0,fill:.33,layers:[{end:.33,pigment:colors[1]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
+ let inspect=false,inspector=null,yaw=.3,pitch=-.18;
+ let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
+ const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
  function load(){try{let v=JSON.parse(localStorage.getItem(KEY)||"null");if(v?.version===1){casts=Array.isArray(v.casts)?v.casts:[];if(v.draft)drafts=v.draft}}catch{storageOK=false;msg("Local storage could not be read. New casts require storage access.")}}
  function save(nextCasts=casts,nextDraft=drafts){try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
  function persist(){save()}
@@ -72,89 +72,825 @@ function engine(){
  }
  function queue(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()})}
  function currentCast(){return casts.find(c=>c.id===current)}
- function render(){let c=view==="bench"?drafts:currentCast();if(!c)c=drafts;let s=view==="bench"?E.state(0):E.snapshot(c,Date.now());const now=performance.now(),free=(view==="vault"&&!!currentCast())||inspect;
- const stir=view==="bench"?Math.max(0,(until-now)/1150):0,lifting=view==="vault"?Math.max(0,(demold-now)/900):0
- if(stir||lifting)queue()
- if(inspector)try{
- inspector.update(c,s,{yaw:yaw+.25*lifting,pitch:pitch-.32*lifting,free,light:angle,pouring:animating&&view==="bench",moving:!!(orbitDrag||drag),stir,lifting,scale:zoom})
- }catch(err){console.error(err);inspector=null;msg("Flat fallback · "+err.message)}
- if(!inspector&&!loading)drawScene(c,s,{mold:view!=="vault",edit:view==="bench"})
- if(!loading)$("fallback").hidden=true;cv.hidden=loading||!!inspector;oc.hidden=!inspector
- $("inspect3d").hidden=!inspector||view!=="bench"
- $("inspect3d").disabled=c.fill<.99||animating
- $("inspect3d").textContent=inspect?"Return to mold":"Lift out"
- $("orbitControls").hidden=!inspector||!free
- $("hint").textContent=free?"Drag to examine":inspector?"Drag to turn · move inclusions":"Flat preview"
- $("zoom").hidden=!inspector
- $("stageLabel").textContent=view==="bench"?"WORKBENCH / LIVE MATERIAL":view==="chamber"?"CHAMBER / "+(currentCast()?.id||"NO CAST"):"VAULT / "+(currentCast()?.id||"NO PRESSING");
- $("phaseLabel").textContent=view==="bench"?"UNCURED":currentCast()?E.phase(c,Date.now()).toUpperCase():"EMPTY";
- if(view==="chamber"&&currentCast()){$("progress").value=s.f;$("percent").textContent=Math.round(s.f*100)+"%";$("conversion").textContent=Math.round(s.alpha*100)+"%";$("mobility").textContent=s.gel?"GELLED":Math.round(s.mobility*100)+"%";$("release").disabled=E.phase(c,Date.now())!=="ready";$("timeLeft").textContent=remaining(c)}
- }
- function remaining(c){let n=Math.max(0,c.started+c.duration-Date.now());if(n<=0)return "Ready to demold";let s=Math.ceil(n/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+"h ":"")+(m?m+"m ":"")+s%60+"s remaining"}
- function optionGroup(id,arr,field){let root=$(id);root.replaceChildren();for(let v of arr){let b=document.createElement("button");b.type="button";b.textContent=v;b.setAttribute("aria-pressed",String(drafts[field]===v));b.onclick=()=>{drafts[field]=v;persist();sync();queue()};root.append(b)}}
- function sync(){optionGroup("moldOptions",molds,"mold");optionGroup("matOptions",materials,"material");$("name").value=drafts.title;$("density").value=drafts.density*100;$("sparkle").value=drafts.sparkle*100;$("bubbles").value=drafts.bubbles*100;$("duration").value=String(drafts.duration);$("volume").textContent=Math.round(drafts.fill*100)+"%";$("stirCount").textContent=Math.round(drafts.stir)+" turns";$("cast").disabled=drafts.fill<.99||animating;$("pour").disabled=animating;
- const col=$("pigments");col.replaceChildren();colors.forEach((v,i)=>{let b=document.createElement("button");b.type="button";b.style.background=v;b.className="swatch";b.setAttribute("aria-label",["Mint","Opal lavender","Rose","Honey","Blue","Stone"][i]);b.setAttribute("aria-pressed",String(drafts.pigment===v));b.onclick=()=>{drafts.pigment=v;persist();sync();queue()};col.append(b)});
- let root=$("objects");root.replaceChildren();drafts.objects.forEach((o,i)=>{let b=document.createElement("button");b.type="button";b.textContent=o.kind==="text"?o.text:o.kind==="remy"?"Remy / BOX":o.kind==="image"?"Photo "+(i+1):o.kind;b.setAttribute("aria-pressed",String(selected===i));b.onclick=()=>{selected=i;sync();queue()};root.append(b)});
- let o=drafts.objects[selected];$("objControls").hidden=!o;if(o){$("size").value=o.size*100;$("rotation").value=o.rot;$("posX").value=o.x*100;$("posY").value=o.y*100;$("depth").value=Math.round((o.depth??.5)*100);$("depthValue").textContent=Math.round((o.depth??.5)*100)+"%"}$("layerCount").textContent=(drafts.layers||[]).length?drafts.layers.length+" recorded layers":"Single pour";$("layerPour").disabled=animating||drafts.fill>=.99;updateCounts()}
- function add(kind,extra={}){if(drafts.objects.length>=8){msg("Eight inclusions per cast in this release.");return}drafts.objects.push({kind,x:0,y:Math.min(.5,(drafts.objects.length%4-.8)*.19),size:1,rot:0,depth:Math.max(.08,Math.min(.92,drafts.fill<1?drafts.fill:.5)),...extra});selected=drafts.objects.length-1;persist();sync();queue()}
- function tab(name,id){view=name;current=id??null;angle=0;$("angle").value=0;inspect=false;yaw=.24;pitch=-.29;$("yaw").value=14;$("pitch").value=-17;zoom=1;$("zoom").textContent="1×";demold=0;for(let k of ["bench","chamber","vault"]){$(k+"Panel").hidden=k!==name;$(k+"Tab").setAttribute("aria-pressed",String(k===name))}if(name!=="bench"&&!current){let list=casts.filter(c=>name==="vault"?c.released:!c.released);current=list[0]?.id??null}renderLists();queue()}
- function updateCounts(){$("chamberCount").textContent=casts.filter(c=>!c.released).length;$("vaultCount").textContent=casts.filter(c=>c.released).length}
- function renderLists(){updateCounts();for(let k of ["chamber","vault"]){let root=$(k+"List");root.replaceChildren();let arr=casts.filter(c=>k==="vault"?c.released:!c.released);if(!arr.length){let p=document.createElement("p");p.className="muted";p.textContent=k==="vault"?"Your finished pressings will live here.":"No casts in the chamber.";root.append(p)}arr.forEach(c=>{let b=document.createElement("button");b.className="record";b.setAttribute("aria-pressed",String(current===c.id));let l=document.createElement("span"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=c.title;sub.textContent=c.id+" / "+c.material+" "+c.mold;l.append(title,sub);right.textContent=k==="vault"?"PRESERVED":E.phase(c,Date.now())==="ready"?"READY":remaining(c);b.append(l,right);b.onclick=()=>tab(k,c.id);root.append(b)})}
- $("chamberDetail").hidden=!(view==="chamber"&&currentCast());$("vaultDetail").hidden=!(view==="vault"&&currentCast());if(view==="vault"&&currentCast()){let c=currentCast();$("recordTitle").textContent=c.title;$("recordId").textContent=c.id+" / "+c.material.toUpperCase()+" / "+c.mold.toUpperCase();$("recordDate").textContent=new Date(c.released).toLocaleString();$("recordRecipe").textContent="Seed "+c.seed+" · "+c.version+" · "+c.objects.length+" inclusions"}}
- async function photoInput(file){if(!file)return;if(!file.type.startsWith("image/")||file.size>20e6){msg("Choose an image smaller than 20 MB.");return}let u=URL.createObjectURL(file);try{let im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});let c=document.createElement("canvas"),scale=Math.min(1,600/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext("2d").drawImage(im,0,0,c.width,c.height);add("image",{src:c.toDataURL("image/webp",.78),name:file.name.slice(0,100)});msg("Image added locally. Drag it into position.")}catch{msg("Could not open image.")}finally{URL.revokeObjectURL(u)}}
- function cast(){if(drafts.fill<.99||animating)return;if(casts.length>=30){msg("Thirty saved casts maximum in this local release.");return}let c={...clone(drafts),id:uid(),renderer:"press-004",title:drafts.title.trim()||"Untitled pressing",started:Date.now(),released:null,version:E.version,fill:1};if(c.layers?.length&&c.layers[c.layers.length-1].end!==1){msg("Complete the last layer before casting.");return}let next=[c,...casts];if(!save(next,drafts))return;casts=next;msg("Cast sealed. The chamber tracks elapsed time even when closed.");tab("chamber",c.id)}
- function release(){let c=currentCast();if(!c||E.phase(c,Date.now())!=="ready")return;let next=casts.map(x=>x.id===c.id?{...x,released:Date.now(),finalState:E.state(1)}:x);if(!save(next))return;casts=next;tab("vault",c.id);demold=reduced?0:performance.now()+900;msg("Pressing released and preserved in your Vault.")}
- function download(data,name,type){let u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
- function exportImage(){let c=currentCast();if(!c||!c.released)return;drawScene(c,E.state(1),{mold:false,exporting:true});cv.toBlob(b=>{if(!b){msg("Image encoding failed.");queue();return}let u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=c.id+".png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);queue()},"image/png")}
- const tools=[...document.querySelectorAll('#tools button')]
- function focusTool(i){
- tools.forEach((b,j)=>{b.setAttribute('aria-pressed',i===j);document.querySelectorAll('#benchPanel>.section')[j].hidden=i!==j})
- }
- tools.forEach((b,i)=>b.onclick=()=>focusTool(i));focusTool(1)
- let zoom=1,until=0,demold=0,loading=true
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- $("zoom").onclick=()=>{zoom=zoom===1?1.85:1;$("zoom").textContent=zoom===1?"1×":"1.85×";queue()}
- load();sync();tab("bench");
- $("importRecord").onchange=async e=>{let f=e.target.files[0];try{if(!f)return;if(f.size>4000000)throw Error("Record exceeds 4 MB");let c=validatePressing(JSON.parse(await f.text()));let existing=casts.find(x=>x.id===c.id);if(existing){if(!existing.released)throw Error("ID already used by an active cast");tab("vault",existing.id);msg("Existing pressing opened; saved record was not overwritten.");return}if(casts.length>=30)throw Error("Local collection is full");let next=[c,...casts];if(!save(next))return;casts=next;tab("vault",c.id);msg("Original pressing recovered from its manufacturing record. No upload.")}catch(err){msg("Import rejected: "+err.message)}finally{e.target.value=""}};
- $("inspect3d").onclick=()=>{inspect=!inspect;yaw=.34;pitch=-.28;orbit()}
- function orbit(){queue();$("yaw").value=Math.round(yaw*180/Math.PI);$("pitch").value=Math.round(pitch*180/Math.PI)}
- $("yaw").oninput=e=>{yaw=+e.target.value*Math.PI/180;orbit()};$("pitch").oninput=e=>{pitch=+e.target.value*Math.PI/180;orbit()};
- $("resetOrbit").onclick=()=>{yaw=.3;pitch=-.18;orbit()};
- const oc=$("object3d");oc.onpointerdown=e=>{
- if(!inspector||orbitDrag||drag)return
- if(view==="bench"&&!inspect&&Math.abs(Math.cos(yaw)*Math.cos(pitch))>.25){
- const p=inspector.pointer(e)
- if(p.index!==undefined){
- selected=p.index;const o=drafts.objects[selected];drag={id:e.pointerId,dx:o.x-p.x,dy:o.y-p.y}
- oc.setPointerCapture(e.pointerId);focusTool(2);sync();return
- }}
- orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY};oc.setPointerCapture(e.pointerId)};oc.onpointermove=e=>{if(drag){cv.onpointermove(e);return}if(!orbitDrag||orbitDrag.id!==e.pointerId)return;yaw+= (e.clientX-orbitDrag.x)*.012;while(yaw>Math.PI)yaw-=2*Math.PI;while(yaw< -Math.PI)yaw+=2*Math.PI;pitch=E.clamp(pitch+(e.clientY-orbitDrag.y)*.012,-1.45,1.45);orbitDrag.x=e.clientX;orbitDrag.y=e.clientY;orbit()};oc.onpointerup=oc.onpointercancel=oc.onlostpointercapture=()=>{orbitDrag=null;endDrag();queue()};oc.addEventListener("webglcontextlost",e=>{e.preventDefault();inspect=false;inspector=null;msg("3D context lost. Flat view restored.");queue()});
- $("benchTab").onclick=()=>tab("bench");$("chamberTab").onclick=()=>tab("chamber");$("vaultTab").onclick=()=>tab("vault");
- $("name").onchange=e=>{drafts.title=e.target.value.slice(0,80);persist()};$("duration").onchange=e=>{drafts.duration=Number(e.target.value);persist()};
- for(let id of ["density","sparkle","bubbles"])$(id).oninput=e=>{drafts[id]=+e.target.value/100;persist();queue()};
- for(let id of ["size","rotation","posX","posY"])$(id).oninput=e=>{let o=drafts.objects[selected];if(!o)return;let v=+e.target.value;if(id==="rotation")o.rot=v;else if(id==="size")o.size=v/100;else o[id==="posX"?"x":"y"]=v/100;persist();queue()};
- $("photo").onchange=e=>{photoInput(e.target.files[0]);e.target.value=""};$("textAdd").onclick=()=>{let t=$("textInput").value.trim();if(t){add("text",{text:t.slice(0,28)});$("textInput").value=""}};
- for(let kind of ["remy","chain","bead","eye"])$(kind+"Add").onclick=()=>add(kind);
- $("removeObj").onclick=()=>{if(selected<0)return;drafts.objects.splice(selected,1);selected=-1;persist();sync();queue()};
- $("stir").onclick=()=>{until=reduced?0:performance.now()+1150;drafts.stir+=1;drafts.bubbles=Math.min(1,drafts.bubbles+.018);persist();sync();queue()};
- $("empty").onclick=()=>{if(animating)return;inspect=false;drafts.fill=0;drafts.layers=[];persist();sync();queue()};
- $("depth").oninput=e=>{let o=drafts.objects[selected];if(o){o.depth=+e.target.value/100;$("depthValue").textContent=e.target.value+"%";persist();queue()}};
- $("layerPour").onclick=()=>{if(animating||drafts.fill>=.99)return;drafts.layers=drafts.layers||[];let end=drafts.layers.length>=2?1:Math.min(1,Math.round((drafts.fill+1/3)*1000000)/1000000);if(end>.99999)end=1;drafts.layers.push({end,pigment:drafts.pigment});drafts.fill=end;persist();sync();queue();msg("Layer "+drafts.layers.length+" deposited. Change pigment or embed before the next layer.")};
- $("pour").onclick=()=>{if(animating)return;inspect=false;animating=true;drafts.fill=0;drafts.layers=[];sync();let t=performance.now();function tick(n){drafts.fill=reduced?1:E.clamp((n-t)/1650);$("volume").textContent=Math.round(drafts.fill*100)+"%";queue();if(drafts.fill<1)requestAnimationFrame(tick);else{animating=false;persist();sync();msg("Mold filled. Ready to cast.")}}requestAnimationFrame(tick)};
- $("cast").onclick=cast;$("release").onclick=release;$("newCast").onclick=()=>{drafts=newDraft();selected=-1;persist();sync();tab("bench")};$("png").onclick=()=>{if(!inspector||!currentCast()?.renderer){exportImage();return}let c=currentCast();$("object3d").toBlob(b=>{if(!b){msg("Photo failed; switch to flat view.");return}let u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=c.id+"-3d.png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},"image/png")};$("json").onclick=()=>{let c=currentCast();if(c?.released)download(JSON.stringify(c,null,2),c.id+".json","application/json")};
- $("delete").onclick=()=>{let c=currentCast();if(!c||!confirm("Remove this pressing from this browser?"))return;let next=casts.filter(x=>x.id!==c.id);if(save(next)){casts=next;tab(view);msg("Pressing removed.")}};
- $("angle").oninput=e=>{angle=+e.target.value;queue()};
- function coords(e){if(inspector)return inspector.pointer(e);let b=cv.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width*W-W/2)/175,y:((e.clientY-b.top)/b.height*H-H/2)/200}}
- cv.onpointerdown=e=>{if(view!=="bench"||!drafts.objects.length)return;let p=coords(e),best=-1,dist=Infinity;drafts.objects.forEach((o,i)=>{let d=Math.hypot(o.x-p.x,o.y-p.y);if(d<dist&&d<.38*o.size){dist=d;best=i}});if(best<0)return;selected=best;let o=drafts.objects[best];drag={id:e.pointerId,dx:o.x-p.x,dy:o.y-p.y};cv.setPointerCapture(e.pointerId);sync();queue()};
- cv.onpointermove=e=>{if(drag&&drag.id===e.pointerId&&drafts.objects[selected]){let p=coords(e),o=drafts.objects[selected];o.x=E.clamp(p.x+drag.dx,-.66,.66);o.y=E.clamp(p.y+drag.dy,-.65,.65);$("posX").value=o.x*100;$("posY").value=o.y*100;queue()}else if(view!=="bench"&&e.pointerType==="mouse"){let b=cv.getBoundingClientRect();angle=E.clamp(((e.clientX-b.left)/b.width-.5)*180,-90,90);$("angle").value=angle;queue()}};
- function endDrag(){if(drag){drag=null;persist()}}cv.onpointerup=endDrag;cv.onpointercancel=endDrag;cv.onlostpointercapture=endDrag;
- window.addEventListener("storage",e=>{if(e.key===KEY){load();sync();renderLists();queue()}});
- let lastChamberTick=""
- setInterval(()=>{
- if(view!=="chamber")return
- const c=currentCast(),tick=c?c.id+remaining(c):""
- if(lastChamberTick!==tick){renderLists();queue();lastChamberTick=tick}
- },1000);
- msg("Local collection · Simulated cure")
- import('./material.js').then(({createStudio})=>{inspector=createStudio(oc,queue,E);loading=false;queue()}).catch(e=>{loading=false;queue();console.error(e);msg("Flat preview · 3D unavailable")})
+  function remaining(c) {
+    let n = Math.max(0, c.started + c.duration - Date.now());
+    if (n <= 0) return "Ready to demold";
+    let s = Math.ceil(n / 1000),
+      h = Math.floor(s / 3600),
+      m = Math.floor((s % 3600) / 60);
+    return (h ? h + "h " : "") + (m ? m + "m " : "") + (s % 60) + "s remaining";
+  }
+  async function photoInput(file) {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 20e6) {
+      msg("Choose an image smaller than 20 MB.");
+      return;
+    }
+    let u = URL.createObjectURL(file);
+    try {
+      let im = new Image();
+      await new Promise((ok, no) => {
+        im.onload = ok;
+        im.onerror = no;
+        im.src = u;
+      });
+      let c = document.createElement("canvas"),
+        scale = Math.min(1, 600 / Math.max(im.width, im.height));
+      c.width = Math.max(1, Math.round(im.width * scale));
+      c.height = Math.max(1, Math.round(im.height * scale));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      add("image", {
+        src: c.toDataURL("image/webp", 0.78),
+        name: file.name.slice(0, 100),
+      });
+      msg("Image added locally. Drag it into position.");
+    } catch {
+      msg("Could not open image.");
+    } finally {
+      URL.revokeObjectURL(u);
+    }
+  }
+  function cast() {
+    if (drafts.fill < 0.99 || animating) return;
+    if (casts.length >= 30) {
+      msg("Thirty saved casts maximum in this local release.");
+      return;
+    }
+    let c = {
+      ...clone(drafts),
+      id: uid(),
+      renderer: "press-004",
+      title:
+        !drafts.title.trim() || drafts.title === "Untitled pressing"
+          ? drafts.material + " " + drafts.mold.toLowerCase()
+          : drafts.title.trim(),
+      started: Date.now(),
+      released: null,
+      version: E.version,
+      fill: 1,
+    };
+    if (c.layers?.length && c.layers[c.layers.length - 1].end !== 1) {
+      msg("Complete the last layer before casting.");
+      return;
+    }
+    let next = [c, ...casts];
+    if (!save(next, drafts)) return;
+    casts = next;
+    msg("Sealed · Cures while you’re away");
+    tab("chamber", c.id);
+  }
+  function release() {
+    let c = currentCast();
+    if (!c || E.phase(c, Date.now()) !== "ready") return;
+    let next = casts.map((x) =>
+      x.id === c.id
+        ? { ...x, released: Date.now(), finalState: E.state(1) }
+        : x,
+    );
+    if (!save(next)) return;
+    casts = next;
+    tab("vault", c.id);
+    demold = reduced ? 0 : performance.now() + 900;
+    msg("Saved to Vault");
+  }
+  function download(data, name, type) {
+    let u = URL.createObjectURL(new Blob([data], { type })),
+      a = document.createElement("a");
+    a.href = u;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 1500);
+  }
+  function exportImage() {
+    let c = currentCast();
+    if (!c || !c.released) return;
+    drawScene(c, E.state(1), { mold: false, exporting: true });
+    cv.toBlob((b) => {
+      if (!b) {
+        msg("Image encoding failed.");
+        queue();
+        return;
+      }
+      let u = URL.createObjectURL(b),
+        a = document.createElement("a");
+      a.href = u;
+      a.download = c.id + ".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1500);
+      queue();
+    }, "image/png");
+  }
+  $("importRecord").onchange = async (e) => {
+    let f = e.target.files[0];
+    try {
+      if (!f) return;
+      if (f.size > 4000000) throw Error("Record exceeds 4 MB");
+      let c = validatePressing(JSON.parse(await f.text()));
+      let existing = casts.find((x) => x.id === c.id);
+      if (existing) {
+        if (!existing.released)
+          throw Error("ID already used by an active cast");
+        tab("vault", existing.id);
+        msg("Existing pressing opened; saved record was not overwritten.");
+        return;
+      }
+      if (casts.length >= 30) throw Error("Local collection is full");
+      let next = [c, ...casts];
+      if (!save(next)) return;
+      casts = next;
+      tab("vault", c.id);
+      msg(
+        "Original pressing recovered from its manufacturing record. No upload.",
+      );
+    } catch (err) {
+      msg("Import rejected: " + err.message);
+    } finally {
+      e.target.value = "";
+    }
+  };
+  const oc = $("object3d"),
+    surface = $("surface"),
+    sheet = $("sheet"),
+    fields = $("fields");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let flowBackup,
+    zoom = 1,
+    until = 0,
+    demold = 0,
+    timer,
+    loading = true,
+    pull = 0,
+    gesture = null,
+    delivery = null,
+    flow = null;
+  const touches = new Map();
+  function point(e) {
+    const b = surface.getBoundingClientRect();
+    return inspector
+      ? inspector.pointer(e)
+      : {
+          x: ((e.clientX - b.left - b.width / 2) * 520) / b.width / 175,
+          y: ((e.clientY - b.top - b.height / 2) * 540) / b.height / 200,
+        };
+  }
+  function label(o) {
+    return {
+      image: "Photo",
+      remy: "Remy",
+      chain: "Chain",
+      eye: "Eye",
+      bead: "Pearl",
+      text: o.text,
+    }[o.kind];
+  }
+  function home() {
+    yaw = 0.24;
+    pitch = -0.29;
+    zoom = 1;
+    queue();
+  }
+  function tab(name, id) {
+    if (flow) stopPour();
+    sheet.close();
+    selected = -1;
+    inspect = false;
+    view = name;
+    current = id || null;
+    demold = 0;
+    pull = 0;
+    angle = 0;
+    gesture = null;
+    touches.clear();
+    home();
+    sync();
+  }
+  function updateFill() {
+    const percent = Math.floor(drafts.fill * 100 + 1e-8);
+    $("volume").textContent = percent + "% full";
+    $("pour").style.setProperty("--fill", percent);
+    $("pour").classList.toggle("full", percent === 100);
+    $("action").textContent =
+      percent === 100 ? "Cast" : animating ? "Pouring…" : "Hold to pour";
+  }
+  function sync() {
+    const c = currentCast(),
+      bench = !c;
+    $("bench").hidden = !bench;
+    $("kept").hidden = bench;
+    $("mode").textContent = bench
+      ? "Resin studio"
+      : c.released
+        ? "Vault"
+        : "Chamber";
+    $("archive").textContent = bench ? "Vault · " + casts.length : "Workbench";
+    $("lift").hidden = !bench || !inspector || drafts.fill < 1;
+    $("lift").textContent = inspect ? "Set down" : "Lift out";
+    $("selection").hidden = !bench || selected < 0 || inspect;
+    if (drafts.objects[selected])
+      $("selection").textContent =
+        label(drafts.objects[selected]) + "   ·   Adjust";
+    for (const k of ["material", "mold", "duration"]) $(k).value = drafts[k];
+    document
+      .querySelectorAll("[data-dye]")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", el.dataset.dye === drafts.pigment),
+      );
+    updateFill();
+    if (c) {
+      $("serial").textContent = c.id + "  /  " + c.material + " " + c.mold;
+      $("record").textContent = c.title;
+      $("exports").hidden = !c.released;
+      $("curing").hidden = !!c.released;
+      if (c.released)
+        $("info").textContent =
+          new Date(c.released).toLocaleDateString() +
+          " · Seed " +
+          c.seed +
+          " · " +
+          c.version;
+    }
+    queue();
+  }
+  function render() {
+    const c = currentCast() || drafts,
+      s = view === "bench" ? E.state(0) : E.snapshot(c, Date.now());
+    const now = performance.now(),
+      stir = Math.max(0, (until - now) / 1150),
+      lifting = Math.max(0, (demold - now) / 900);
+    if (stir || lifting) queue();
+    if (inspector)
+      try {
+        inspector.update(c, s, {
+          yaw: yaw + 0.25 * lifting,
+          pitch: pitch - 0.32 * lifting - 0.36 * pull,
+          free: !!c.released || inspect,
+          light: angle,
+          pouring: animating && view === "bench",
+          moving: !!gesture || !!pull,
+          stir,
+          lifting,
+          scale: zoom + 0.08 * pull,
+        });
+      } catch (e) {
+        console.error(e);
+        inspector = null;
+        msg("Flat preview · 3D unavailable");
+        sync();
+      }
+    if (!inspector && !loading)
+      drawScene(c, s, { mold: !c.released, edit: view === "bench" });
+    cv.hidden = !!inspector || loading;
+    oc.hidden = !inspector;
+    $("home").textContent = +zoom.toFixed(1) + "×";
+    if (view === "chamber") {
+      const ready = E.phase(c, Date.now()) === "ready";
+      $("release").disabled = !ready;
+      $("release").textContent = ready ? "Pull up to demold ↑" : "Curing";
+      document.querySelector("progress").value = s.f;
+      $("info").textContent =
+        remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion";
+    }
+  }
+  function change() {
+    persist();
+    sync();
+  }
+  function add(kind, extra = {}) {
+    if (view !== "bench") return;
+    if (drafts.objects.length >= 8) {
+      msg("Eight inclusions per casting.");
+      return;
+    }
+    inspect = false;
+    const depth = drafts.fill === 1 ? 0.5 : E.clamp(drafts.fill, 0.08, 0.92);
+    drafts.objects.push({
+      kind,
+      x: 0,
+      y: ((drafts.objects.length % 4) - 0.8) * 0.19,
+      size: 1,
+      rot: 0,
+      depth,
+      ...extra,
+    });
+    selected = drafts.objects.length - 1;
+    change();
+  }
+  function edit(title) {
+    fields.replaceChildren();
+    $("caption").textContent = title;
+    if (!sheet.open) sheet.showModal();
+  }
+  function button(title, fn, row = false) {
+    const b = document.createElement("button");
+    b.textContent = title;
+    b.onclick = fn;
+    if (row) b.className = "row";
+    fields.append(b);
+    return b;
+  }
+  function input(title, v, min, max, fn) {
+    const l = document.createElement("label"),
+      n = document.createElement("input");
+    l.className = "line";
+    l.textContent = title;
+    if (min === null) {
+      n.type = "text";
+      n.maxLength = max;
+    } else {
+      n.type = "number";
+      n.min = min;
+      n.max = max;
+    }
+    n.value = v;
+    n.onchange = () => {
+      if (min !== null) n.value = E.clamp(Math.round(+n.value), min, max);
+      fn(min === null ? n.value : +n.value);
+      change();
+    };
+    l.append(n);
+    fields.append(l);
+    return n;
+  }
+  $("done").onclick = () => sheet.close();
+  sheet.onclick = (e) => {
+    if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top)
+      sheet.close();
+  };
+  $("selection").onclick = () => {
+    const o = drafts.objects[selected];
+    if (!o) return;
+    edit(label(o));
+    button(
+      "Remove inclusion",
+      () => {
+        drafts.objects.splice(selected, 1);
+        selected = -1;
+        sheet.close();
+        change();
+      },
+      true,
+    );
+    for (const [key, title, min, max] of [
+      ["depth", "Depth %", 0, 100],
+      ["size", "Size %", 35, 180],
+      ["rot", "Rotation °", -180, 180],
+      ["x", "Across", -66, 66],
+      ["y", "Down", -65, 65],
+    ]) {
+      const f = key === "rot" ? 1 : 100;
+      input(
+        title,
+        Math.round((o[key] ?? 0.5) * f),
+        min,
+        max,
+        (n) => (o[key] = n / f),
+      );
+    }
+    if (drafts.objects.length > 1)
+      drafts.objects.forEach((a, i) =>
+        button(
+          i + 1 + " · " + label(a),
+          () => {
+            selected = i;
+            sync();
+            $("selection").click();
+          },
+          true,
+        ),
+      );
+  };
+  $("tune").onclick = () => {
+    edit("Mix · Recipe");
+    for (const [k, t] of [
+      ["density", "Density"],
+      ["sparkle", "Mica"],
+      ["bubbles", "Air"],
+    ])
+      input(
+        t + " %",
+        Math.round(drafts[k] * 100),
+        0,
+        100,
+        (n) => (drafts[k] = n / 100),
+      );
+    input("Light °", angle, -90, 90, (n) => (angle = n));
+    input("Name", drafts.title, null, 80, (t) => (drafts.title = t));
+    drafts.objects.forEach((o, i) =>
+      button(
+        i + 1 + " · " + label(o),
+        () => {
+          inspect = false;
+          selected = i;
+          sync();
+          $("selection").click();
+        },
+        true,
+      ),
+    );
+  };
+  $("type").onclick = () => {
+    edit("Inscription");
+    const n = input("Text", "", null, 28, () => {});
+    const submit = () => {
+      if (n.value.trim()) {
+        add("text", { text: n.value.trim() });
+        sheet.close();
+      }
+    };
+    button("Embed", submit);
+    n.onkeydown = (e) => {
+      if (e.key === "Enter") submit();
+    };
+    n.focus();
+  };
+  $("archive").onclick = () => {
+    if (view !== "bench") {
+      tab("bench");
+      return;
+    }
+    edit("Chamber & Vault");
+    button("Recover pressing JSON", () => $("importRecord").click(), true);
+    if (!casts.length) {
+      let note = document.createElement("p");
+      note.textContent = "Your casts and finished pieces will appear here.";
+      fields.append(note);
+    }
+    for (const c of casts)
+      button(
+        (c.released ? "Vault" : remaining(c)) + " · " + c.title + " / " + c.id,
+        () => tab(c.released ? "vault" : "chamber", c.id),
+        true,
+      );
+  };
+  $("image").onclick = () => $("photo").click();
+  $("photo").onchange = (e) => {
+    photoInput(e.target.files[0]);
+    e.target.value = "";
+  };
+
+  $("fresh").onclick = () => {
+    drafts = newDraft();
+    persist();
+    tab("bench");
+  };
+  $("remove").onclick = () => {
+    if (!confirm("Delete this local pressing?")) return;
+    const next = casts.filter((c) => c.id !== current);
+    if (save(next)) {
+      casts = next;
+      tab("bench");
+    }
+  };
+  $("json").onclick = () =>
+    download(
+      JSON.stringify(currentCast(), null, 2),
+      current + ".json",
+      "application/json",
+    );
+  $("png").onclick = () => {
+    if (!inspector || !currentCast().renderer) {
+      exportImage();
+      return;
+    }
+    const id = current;
+    oc.toBlob(
+      (b) =>
+        b ? download(b, id + ".png", "image/png") : msg("Photograph failed"),
+      "image/png",
+    );
+  };
+  $("lift").onclick = () => {
+    inspect = !inspect;
+    home();
+    sync();
+  };
+  $("home").onclick = home;
+  for (const k of ["mold", "material", "duration"])
+    $(k).onchange = (e) => {
+      drafts[k] = k === "duration" ? +e.target.value : e.target.value;
+      change();
+    };
+  $("empty").onclick = () => {
+    if (animating) return;
+    inspect = false;
+    drafts.fill = 0;
+    drafts.layers = [];
+    change();
+  };
+  function deposit(color) {
+    drafts.pigment = color;
+    if (
+      (drafts.fill === 1 || drafts.layers?.length === 3) &&
+      drafts.layers?.length
+    )
+      drafts.layers.at(-1).pigment = color;
+    if (drafts.layers?.length === 1 && drafts.fill === 0.33)
+      drafts.layers[0].pigment = color;
+    else if (drafts.fill > 0 && drafts.fill < 1 && drafts.layers?.length < 3)
+      msg("Ready for the next pour");
+    until = reduced ? 0 : performance.now() + 480;
+    change();
+  }
+  function stir() {
+    drafts.stir++;
+    drafts.bubbles = Math.min(1, drafts.bubbles + 0.018);
+    until = reduced ? 0 : performance.now() + 1150;
+    change();
+  }
+  function limit(p) {
+    return { x: E.clamp(p.x, -0.66, 0.66), y: E.clamp(p.y, -0.65, 0.65) };
+  }
+  function supply(el, apply) {
+    el.onpointerdown = (e) => {
+      if (delivery || flow || touches.size) return;
+      el.setPointerCapture(e.pointerId);
+      delivery = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    };
+    el.onpointermove = (e) => {
+      const d = delivery;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 7) {
+        d.ghost = el.cloneNode(true);
+        d.ghost.removeAttribute("id");
+        d.ghost.className = "ghost";
+        d.ghost.tabIndex = -1;
+        document.body.append(d.ghost);
+      }
+      if (d.ghost) {
+        d.ghost.style.left = e.clientX + "px";
+        d.ghost.style.top = e.clientY + "px";
+        if (el.id === "stir") {
+          const p = point(e),
+            a = Math.atan2(p.y, p.x);
+          if (Math.hypot(p.x, p.y) < 0.95) {
+            if (d.a !== undefined)
+              d.travel =
+                (d.travel || 0) +
+                Math.abs(Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)));
+            if (d.travel > 2.8) {
+              stir();
+              d.stirred = true;
+              d.travel = 0;
+            }
+            d.a = a;
+          }
+        }
+      }
+    };
+    el.onpointercancel = () => {
+      delivery?.ghost?.remove();
+      delivery = null;
+    };
+    el.onpointerup = (e) => {
+      const d = delivery;
+      if (!d || d.id !== e.pointerId) return;
+      delivery = null;
+      d.ghost?.remove();
+      if (!d.ghost) {
+        apply();
+        return;
+      }
+      const p = point(e);
+      if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1.1) {
+        if (!d.stirred) apply(limit(p));
+      } else msg("Drop onto the mold");
+    };
+    el.onclick = (e) => {
+      if (!e.detail && !delivery) apply();
+    };
+  }
+  for (const el of document.querySelectorAll("[data-kind]"))
+    supply(el, (p) => add(el.dataset.kind, p));
+  colors.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.dataset.dye = v;
+    b.style.setProperty("--dye", v);
+    b.setAttribute(
+      "aria-label",
+      ["Mint", "Lavender", "Rose", "Honey", "Blue", "Stone"][i],
+    );
+    $("pigments").insertBefore(b, $("stir"));
+    supply(b, () => deposit(v));
+  });
+  supply($("stir"), stir);
+  function stopPour() {
+    if (!flow) return;
+    const { start, pigment, index } = flow;
+    flow = null;
+    animating = false;
+    drafts.layers ??= [];
+    if (drafts.fill === start) drafts.layers = flowBackup;
+    if (drafts.fill > 0.975) drafts.fill = 1;
+    if (drafts.fill > start) {
+      const layer = { end: drafts.fill, pigment };
+      drafts.layers[index] = layer;
+    }
+    change();
+  }
+  function pourStep(now) {
+    if (!flow) return;
+    const { start, time, pigment } = flow;
+    drafts.fill = Math.min(1, start + Math.max(0, now - time) / 2450);
+    if (drafts.layers.length === 3)
+      drafts.layers[2] = { end: drafts.fill, pigment };
+    else drafts.layers[flow.index] = { end: drafts.fill, pigment };
+    updateFill();
+    queue();
+    if (drafts.fill === 1) stopPour();
+    else requestAnimationFrame(pourStep);
+  }
+  const pour = $("pour");
+  function beginPour() {
+    if (flow || delivery || touches.size) return;
+    if (drafts.fill === 1) {
+      cast();
+      return;
+    }
+    drafts.layers ??= [];
+    if (drafts.fill && !drafts.layers.length)
+      drafts.layers.push({ end: drafts.fill, pigment: drafts.pigment });
+    flowBackup = clone(drafts.layers);
+    animating = true;
+    flow = {
+      start: drafts.fill,
+      time: performance.now(),
+      pigment: drafts.pigment,
+      index: Math.min(2, drafts.layers.length),
+    };
+    requestAnimationFrame(pourStep);
+  }
+  pour.onpointerdown = (e) => {
+    if (e.isPrimary && drafts.fill < 1) {
+      pour.setPointerCapture(e.pointerId);
+      beginPour();
+    }
+  };
+  pour.onpointerup = (e) => {
+    if (!flow) return;
+    if (performance.now() - flow.time < 220)
+      drafts.fill = Math.min(1, flow.start + 1 / 3);
+    stopPour();
+  };
+  pour.onpointercancel = pour.onlostpointercapture = stopPour;
+  pour.onclick = (e) => {
+    if (!e.detail) {
+      if (drafts.fill < 1) {
+        beginPour();
+        if (flow) {
+          drafts.fill = Math.min(1, flow.start + 1 / 3);
+          stopPour();
+        }
+      } else cast();
+    } else if (!pour.wasFilling && drafts.fill === 1) cast();
+  };
+  pour.addEventListener(
+    "pointerdown",
+    () => (pour.wasFilling = drafts.fill < 1),
+    true,
+  );
+  window.addEventListener("pagehide", stopPour);
+  function pair() {
+    const [a, b] = [...touches.values()];
+    return {
+      dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      angle: Math.atan2(b.y - a.y, b.x - a.x),
+    };
+  }
+  function wrap(d, n) {
+    return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
+  }
+  surface.onpointerdown = (e) => {
+    if (touches.size === 2 || flow || delivery) return;
+    surface.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = point(e);
+    if (touches.size === 1) {
+      const editable =
+        view === "bench" &&
+        !inspect &&
+        Math.abs(Math.cos(yaw) * Math.cos(pitch)) > 0.24;
+      selected = editable ? (p.index ?? -1) : -1;
+      if (editable && !inspector)
+        selected = drafts.objects.findLastIndex(
+          (o) => Math.hypot(o.x - p.x, o.y - p.y) < 0.35 * o.size,
+        );
+      const o = drafts.objects[selected];
+      gesture = {
+        o,
+        x: e.clientX,
+        y: e.clientY,
+        dx: o ? o.x - p.x : 0,
+        dy: o ? o.y - p.y : 0,
+      };
+      sync();
+    } else {
+      const a = pair(),
+        o = gesture.o;
+      gesture.dual = { ...a, zoom, size: o?.size, rot: o?.rot };
+    }
+  };
+  surface.onpointermove = (e) => {
+    if (!touches.has(e.pointerId) || !gesture) return;
+    const a = gesture,
+      o = a.o;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const p = pair(),
+        d = a.dual,
+        f = p.dist / d.dist;
+      if (o) {
+        o.size = E.clamp(d.size * f, 0.35, 1.8);
+        o.rot = wrap(d.rot + ((p.angle - d.angle) * 180) / Math.PI, 180);
+      } else zoom = E.clamp(d.zoom * f, 0.72, 2.8);
+    } else if (!a.dual) {
+      if (o) {
+        const p = point(e);
+        Object.assign(o, limit({ x: p.x + a.dx, y: p.y + a.dy }));
+      } else {
+        yaw = wrap(yaw + (e.clientX - a.x) * 0.011, Math.PI);
+        pitch = E.clamp(pitch + (e.clientY - a.y) * 0.011, -1.46, 1.46);
+        a.x = e.clientX;
+        a.y = e.clientY;
+      }
+    }
+    queue();
+  };
+  surface.onpointerup =
+    surface.onpointercancel =
+    surface.onlostpointercapture =
+      (e) => {
+        if (!touches.delete(e.pointerId)) return;
+        if (!touches.size) {
+          if (gesture?.o) persist();
+          gesture = null;
+          queue();
+        }
+      };
+  const handle = $("release");
+  let origin = null;
+  handle.onpointerdown = (e) => {
+    origin = e.clientY;
+    handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove = (e) => {
+    if (origin === null) return;
+    pull = E.clamp((origin - e.clientY) / 86);
+    handle.style.transform = "translateY(" + -pull * 34 + "px)";
+    queue();
+  };
+  handle.onpointerup = (e) => {
+    if (origin === null) return;
+    const ready = pull > 0.7;
+    handle.onpointercancel();
+    if (ready) release();
+    else msg("Pull the red handle upward");
+  };
+  handle.onpointercancel = () => {
+    origin = null;
+    pull = 0;
+    handle.style.transform = "";
+    queue();
+  };
+  handle.onclick = (e) => {
+    if (!e.detail) release();
+  };
+  oc.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    inspector = null;
+    loading = false;
+    msg("Flat preview · reload for 3D");
+    sync();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key === KEY && !flow && !gesture) {
+      load();
+      if (!currentCast()) tab("bench");
+      else sync();
+    }
+  });
+  let last = "";
+  setInterval(() => {
+    if (view === "chamber" && currentCast()) {
+      const s = remaining(currentCast());
+      if (last !== s) {
+        last = s;
+        queue();
+      }
+    }
+  }, 1000);
+  load();
+  tab("bench");
+  import("./material.js")
+    .then(({ createStudio }) => {
+      inspector = createStudio(oc, queue, E);
+      loading = false;
+      $("status").textContent = "";
+      sync();
+    })
+    .catch((e) => {
+      console.error(e);
+      loading = false;
+      msg("Flat preview · 3D unavailable");
+      sync();
+    });
 })();
