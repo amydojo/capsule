@@ -1,0 +1,7 @@
+# PRESS / OBJECT 002 — HOLD WHAT YOU MADE
+
+Independent successor to qualified 001. Operator specimen PRESS 1 provided the inspiration; its personal record and uploaded image are not committed to the public repo. Import the exported JSON locally using Recover pressing JSON. The import preserves original ID, timestamp, recipe, model version and inclusions. Duplicate IDs are opened, never overwritten. Unsupported versions, external image URLs, malformed ranges and premature releases are rejected. Data stays in the browser; independent preview has separate local storage.
+
+The 3D inspector uses WebGL with actual extruded/beveled geometry for four molds, including an open tag hole. Face textures use the existing 001 renderer, with a mirrored/tinted approximation of the reverse and directional shaded edges. This is not volumetric optical transmission, independent inclusion depth, or measured resin refraction. Flat view remains available if WebGL fails. Drag to orbit, use accessible yaw/pitch sliders or reset; capture a PNG from the current 3D angle. Existing recipe chemistry/curing and 001 renderer remain the baseline. No model migration.
+
+Qualification: JS syntax, DOM ID coverage, geometry finiteness and triangle alignment, and representative released-record import/rejection fixtures tested. Native browser WebGL, touch, image load and visual parity need device acceptance. Preserve 001 and don't merge until accepted.
