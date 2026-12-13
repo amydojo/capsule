@@ -1,0 +1,259 @@
+{
+  "format": "mapo-dofu/press-supply-library",
+  "version": 1,
+  "units": "meters",
+  "assets": [
+    {
+      "id": "jumpring-gold",
+      "name": "Open jump ring",
+      "group": "Hardware",
+      "desc": "Open-ended polished gold-tone hardware.",
+      "dimensionsMm": [
+        5.949,
+        6,
+        0.816
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 720,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "chain-oval",
+      "name": "Oval chain",
+      "group": "Hardware",
+      "desc": "Six interlinked-style oval links; rigid decorative assembly.",
+      "dimensionsMm": [
+        22,
+        4.282,
+        3.05
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 2304,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "chain-silver",
+      "name": "Silver cable",
+      "group": "Hardware",
+      "desc": "Alternating silver-tone cable links.",
+      "dimensionsMm": [
+        16,
+        3.729,
+        3.325
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 1920,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "washer",
+      "name": "Machined washer",
+      "group": "Hardware",
+      "desc": "Rounded metallic washer.",
+      "dimensionsMm": [
+        8,
+        8,
+        1.722
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 640,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "pearl-round",
+      "name": "Lustre pearl",
+      "group": "Jewels",
+      "desc": "Spherical pearl with smooth geometric surface.",
+      "dimensionsMm": [
+        5,
+        5,
+        5
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 576,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "pearl-baroque",
+      "name": "Baroque pearl",
+      "group": "Jewels",
+      "desc": "Irregular freshwater-inspired pearl.",
+      "dimensionsMm": [
+        5.781,
+        8,
+        4.844
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 1024,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "eye",
+      "name": "Evil eye",
+      "group": "Jewels",
+      "desc": "Layered dimensional concentric amulet.",
+      "dimensionsMm": [
+        8,
+        8,
+        3
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 2304,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "rose-gem",
+      "name": "Rose cut",
+      "group": "Jewels",
+      "desc": "Faceted rose-colored solid; not a calibrated gemstone shader.",
+      "dimensionsMm": [
+        7,
+        7,
+        4.181
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 48,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "amber-gem",
+      "name": "Amber point",
+      "group": "Jewels",
+      "desc": "Six-sided faceted miniature mineral.",
+      "dimensionsMm": [
+        6.231,
+        5.396,
+        9
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 24,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "gold-star",
+      "name": "Star fragment",
+      "group": "Fragments",
+      "desc": "Five-point pressed metal charm.",
+      "dimensionsMm": [
+        7,
+        6.657,
+        0.613
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 40,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "foil-shard",
+      "name": "Folded foil",
+      "group": "Fragments",
+      "desc": "Thin irregular metal fragment.",
+      "dimensionsMm": [
+        6,
+        4.633,
+        0.182
+      ],
+      "physics": {
+        "densityClass": "heavy",
+        "porous": false
+      },
+      "triangles": 20,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "fern",
+      "name": "Pressed fern",
+      "group": "Botanicals",
+      "desc": "Stylized flattened botanical geometry, not a scan.",
+      "dimensionsMm": [
+        6.655,
+        14,
+        0.364
+      ],
+      "physics": {
+        "densityClass": "light",
+        "porous": true
+      },
+      "triangles": 2064,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "flower",
+      "name": "Pressed blossom",
+      "group": "Botanicals",
+      "desc": "Five softly raised petals and a golden center; stylized.",
+      "dimensionsMm": [
+        11,
+        10.6,
+        1.026
+      ],
+      "physics": {
+        "densityClass": "light",
+        "porous": true
+      },
+      "triangles": 2400,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    },
+    {
+      "id": "orbit-knot",
+      "name": "Orbit knot",
+      "group": "Miniatures",
+      "desc": "Original abstract spatial miniature; not an imported HOVER BONE recording.",
+      "dimensionsMm": [
+        10,
+        8.175,
+        3.899
+      ],
+      "physics": {
+        "densityClass": "medium",
+        "porous": false
+      },
+      "triangles": 3840,
+      "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
+      "version": 1
+    }
+  ]
+}
