@@ -1,3 +1,4 @@
+import {SupplyLibrary,parseMeshGLB,decode64} from "./supplies/import.js";
 function outline(m) {
   const p = [],
     cx = 260,
@@ -567,7 +568,20 @@ export function createStudio(canvas, queue, E) {
     );
     g.rotation.z = (-a.rot * Math.PI) / 180;
     g.scale.set(a.size, a.size, Math.min(a.size, 1));
-    if (o.kind === "chain") {
+    if(o.kind==="supply"||o.kind==="model"){
+      const src=o.kind==="supply"?SupplyLibrary.get(o.assetId):parseMeshGLB(decode64(o.glb));
+      if(!src)throw Error("Missing versioned supply");
+      const dim=o.kind==="supply"?src.dimensionsMm.map(v=>v/1000):src.dimensions;
+      // Fit the complete depth of the object to the casting rather than flattening it.
+      const max=Math.max(...dim), factor=Math.min(.54/max,.16/Math.max(dim[2],1e-8)),halfZ=dim[2]*factor*Math.min(a.size,1)/2;
+      g.position.z=Math.max(-.17+halfZ,Math.min(.17-halfZ,g.position.z));
+      for(const part of src.parts){
+        let geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(part.p.map(v=>v*factor),3));geo.setIndex(part.i);if(part.n)geo.setAttribute("normal",new T.Float32BufferAttribute(part.n,3));else geo.computeVertexNormals();
+        const p=typeof part.material==="string"?SupplyLibrary.mat[part.material]:part.material;
+        const color=new T.Color().setRGB(...p.baseColorFactor.slice(0,3));
+        add(g,geo,new T.MeshStandardMaterial({color,metalness:p.metallicFactor,roughness:p.roughnessFactor,side:T.DoubleSide}));
+      }
+    }else if (o.kind === "chain") {
       for (let j = -3; j <= 3; j++) {
         const link = add(
           g,
@@ -751,7 +765,7 @@ export function createStudio(canvas, queue, E) {
     s,
     { yaw, pitch, light, free, pouring, stir, lifting, scale, moving },
   ) {
-    modern = !c.id || c.renderer === "press-006";
+    modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007";
     const fast = moving || pouring || stir > 0 || lifting > 0;
     const width = fast ? 390 : 780;
     if (canvas.width !== width)
