@@ -13,11 +13,12 @@ function validatePressing(input){
  if(!Array.isArray(c.objects)||c.objects.length>8)fail("Invalid inclusion list");
  const objects=c.objects.map(o=>{if(!o||!["remy","chain","bead","eye","image","text"].includes(o.kind))fail("Unknown inclusion");
  if(!isNum(o.x,-.66,.66)||!isNum(o.y,-.65,.65)||!isNum(o.size,.35,1.8)||!isNum(o.rot,-180,180))fail("Invalid inclusion transform");
- let q={kind:o.kind,x:o.x,y:o.y,size:o.size,rot:o.rot};
+ let q={kind:o.kind,x:o.x,y:o.y,size:o.size,rot:o.rot};if(o.depth!==undefined){if(!isNum(o.depth,0,1))fail('Invalid inclusion depth');q.depth=o.depth}
  if(o.kind==="text"){if(typeof o.text!=="string"||o.text.length>28)fail("Invalid text");q.text=o.text}
  if(o.kind==="image"){if(typeof o.src!=="string"||o.src.length>1500000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(o.src))fail("Invalid embedded image");q.src=o.src;q.name=typeof o.name==="string"?o.name.slice(0,100):"Image"}return q});
  const s=c.finalState;if(!s||s.f!==1||s.alpha!==1||s.mobility!==0||s.travel!==1||s.gel!==true||s.viscosity!==10000)fail("Invalid or incomplete released state");
- return {id:c.id,title:c.title,mold:c.mold,material:c.material,pigment:c.pigment,density:c.density,sparkle:c.sparkle,bubbles:c.bubbles,stir:c.stir,fill:1,seed:c.seed,objects,duration:c.duration,started:c.started,released:c.released,version:c.version,finalState:{f:1,alpha:1,mobility:0,travel:1,gel:true,viscosity:10000}};
+ let layers;if(c.layers!==undefined){if(!Array.isArray(c.layers)||c.layers.length>3)fail('Invalid pour layers');let prev=0;layers=c.layers.map(l=>{if(!l||!isNum(l.end,0,1)||l.end<=prev||typeof l.pigment!=='string'||!/^#[0-9a-fA-F]{6}$/.test(l.pigment))fail('Invalid pour layer');prev=l.end;return {end:l.end,pigment:l.pigment}});if(layers.length&&prev!==1)fail('Incomplete layer sequence')}
+ return {...(layers?{layers}:{}),id:c.id,title:c.title,mold:c.mold,material:c.material,pigment:c.pigment,density:c.density,sparkle:c.sparkle,bubbles:c.bubbles,stir:c.stir,fill:1,seed:c.seed,objects,duration:c.duration,started:c.started,released:c.released,version:c.version,finalState:{f:1,alpha:1,mobility:0,travel:1,gel:true,viscosity:10000}};
 }
 function makeMesh(mold){
  const W=520,H=540,cx=260,cy=270,outline=[];
