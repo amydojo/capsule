@@ -89,7 +89,7 @@
         "densityClass": "medium",
         "porous": false
       },
-      "triangles": 576,
+      "triangles": 528,
       "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
       "version": 1
     },
@@ -107,7 +107,7 @@
         "densityClass": "medium",
         "porous": false
       },
-      "triangles": 1024,
+      "triangles": 960,
       "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
       "version": 1
     },
@@ -125,7 +125,7 @@
         "densityClass": "medium",
         "porous": false
       },
-      "triangles": 2304,
+      "triangles": 2112,
       "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
       "version": 1
     },
@@ -215,7 +215,7 @@
         "densityClass": "light",
         "porous": true
       },
-      "triangles": 2064,
+      "triangles": 1840,
       "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
       "version": 1
     },
@@ -233,7 +233,7 @@
         "densityClass": "light",
         "porous": true
       },
-      "triangles": 2400,
+      "triangles": 2160,
       "source": "Original procedural geometry / MAPO DOFU INDUSTRIES",
       "version": 1
     },
