@@ -1,3 +1,5 @@
+import {SupplyLibrary,parseMeshGLB,encode64,decode64} from "./supplies/import.js";
+globalThis.PressSupplies={SupplyLibrary,parseMeshGLB,decode64};
 "use strict";
 function engine(){
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -9,7 +11,7 @@ function engine(){
  function phase(c,now){let f=c.duration===0?1:clamp((now-c.started)/c.duration);return c.released?"collected":f>=1?"ready":"curing"}
  function snapshot(c,now){let f=c.duration===0?1:clamp((now-c.started)/c.duration);return state(f)}
  function particles(c,s){let r=rng(c.seed),out=[];let n=Math.round(c.bubbles*45);for(let i=0;i<n;i++){let x=(r()-.5)*1.52,y=(r()-.5)*1.64,rad=.008+r()*.025,rate=.22+r()*.75;let yy=y-s.travel*rate*(1-c.density*.6);if(yy>-.85)out.push({kind:"bubble",x:x+.028*Math.sin(i+s.travel*6),y:yy,r:rad})}let n2=Math.round(c.sparkle*100);for(let i=0;i<n2;i++){let x=(r()-.5)*1.55,y=(r()-.5)*1.65,rad=.003+r()*.010;out.push({kind:"mica",x:x+.06*Math.sin(i+s.travel*4+c.stir),y:Math.min(.86,y+s.travel*(.07+r()*.15)),r:rad})}return out}
- function inclusion(o,s,c){let sign=o.kind==="bead"||o.kind==="chain"?1:o.kind==="image"?-.25:.1;return {...o,x:clamp(o.x+.035*Math.sin(c.stir+o.x*3)*s.travel,-.66,.66),y:clamp(o.y+sign*.16*s.travel*(1-c.density*.6),-.65,.65)}}
+ function inclusion(o,s,c){let sign=o.kind==="bead"||o.kind==="chain"?1:o.kind==="image"?-.25:o.kind==="supply"?({heavy:1,medium:.35,light:-.2}[SupplyLibrary.get(o.assetId)?.physics.densityClass]??.1):.1;return {...o,x:clamp(o.x+.035*Math.sin(c.stir+o.x*3)*s.travel,-.66,.66),y:clamp(o.y+sign*.16*s.travel*(1-c.density*.6),-.65,.65)}}
  return {clamp,rng,state,phase,snapshot,particles,inclusion,version:"matter-001-dimensionless"}
 }
 (function studio(){
@@ -35,6 +37,7 @@ function engine(){
  function imgFor(src){if(!photoCache.has(src)){let im=new Image();im.onload=queue;im.onerror=()=>msg("One inclusion image could not be decoded.");im.src=src;photoCache.set(src,im)}return photoCache.get(src)}
  function drawObj(o,opacity=1){g.save();g.translate(W/2+o.x*175,H/2+o.y*200);g.rotate(o.rot*Math.PI/180);g.scale(o.size,o.size);g.globalAlpha=opacity;g.shadowColor="#17141f55";g.shadowBlur=9;g.shadowOffsetY=4;
  if(o.kind==="image"||o.kind==="remy"){let im=imgFor(o.kind==="remy"?"./remy-box.svg":o.src);if(im.complete&&im.naturalWidth){let w=146,h=w*im.naturalHeight/im.naturalWidth;if(h>166){w*=166/h;h=166}g.drawImage(im,-w/2,-h/2,w,h)}else{g.fillStyle="#ada9ad";g.fillRect(-55,-40,110,80)}}
+ else if(o.kind==="supply"||o.kind==="model"){g.fillStyle="#9c8870";g.strokeStyle="#655947";g.lineWidth=2;g.beginPath();g.arc(0,0,30,0,Math.PI*2);g.fill();g.stroke();g.fillStyle="#fff";g.textAlign="center";g.font="10px system-ui";g.fillText("3D",0,4)}
  else if(o.kind==="text"){g.font="600 25px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#3e352d";g.fillText(o.text,0,0,160)}
  else if(o.kind==="bead"){let q=radial(-6,-9,35,[[0,"#fffefa"],[.25,"#f0d7db"],[.65,"#af9cb4"],[1,"#5e5c72"]]);ellipse(0,0,27,27,q);ellipse(-7,-10,8,5,"#ffffff99",-0.5)}
  else if(o.kind==="chain"){g.shadowBlur=3;for(let i=0;i<7;i++){g.beginPath();g.ellipse(-61+i*20,Math.sin(i*.8)*14,16,8,i%2?.9:-.35,0,Math.PI*2);g.lineWidth=5;g.strokeStyle=gradient(-80,-20,80,20,[[0,"#6d4d29"],[.3,"#eed4a0"],[.5,"#fff0be"],[.8,"#987343"],[1,"#c8a675"]]);g.stroke()}}
@@ -99,13 +102,13 @@ function engine(){
       c.width = Math.max(1, Math.round(im.width * scale));
       c.height = Math.max(1, Math.round(im.height * scale));
       c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-      add("image", {
-        src: c.toDataURL("image/webp", 0.78),
-        name: file.name.slice(0, 100),
-      });
-      msg("Image added locally. Drag it into position.");
-    } catch {
-      msg("Could not open image.");
+      const src=c.toDataURL("image/webp",0.78);
+      const asset={kind:"image",src,name:file.name.slice(0,100)};
+      if(src.length>1500000)throw Error("Image too large after compression");
+      keepSupply(asset);add("image",asset);
+      msg("Image saved to personal supplies. Drag it into position.");
+    } catch(e) {
+      msg("Image: "+e.message);
     } finally {
       URL.revokeObjectURL(u);
     }
@@ -119,7 +122,7 @@ function engine(){
     let c = {
       ...clone(drafts),
       id: uid(),
-      renderer: "press-006",
+      renderer: "press-007",
       title:
         !drafts.title.trim() || drafts.title === "Untitled pressing"
           ? drafts.material + " " + drafts.mold.toLowerCase()
@@ -234,6 +237,8 @@ function engine(){
         };
   }
   function label(o) {
+    if(o.kind==="supply")return SupplyLibrary.get(o.assetId)?.name||"Supply";
+    if(o.kind==="model")return o.name||"Miniature";
     return {
       image: "Photo",
       remy: "Remy",
@@ -375,7 +380,7 @@ function engine(){
       ...extra,
     });
     selected = drafts.objects.length - 1;
-    change();
+    if(!save()){drafts.objects.pop();selected=-1;sync();return;}sync();
   }
   function edit(title) {
     fields.replaceChildren();
@@ -526,9 +531,36 @@ function engine(){
       entry.append(title,meta)
     }
   };
+  const SUPPLY_KEY="capsule.press.personal-supplies.v1";
+  let personal=[];try{let v=JSON.parse(localStorage.getItem(SUPPLY_KEY)||"[]");if(Array.isArray(v))personal=v.slice(0,12)}catch{}
+  function keepSupply(asset){let key=asset.kind==="model"?asset.glb:asset.src;let next=[asset,...personal.filter(x=>(x.kind==="model"?x.glb:x.src)!==key)].slice(0,12);try{localStorage.setItem(SUPPLY_KEY,JSON.stringify(next));personal=next;return true}catch{msg("Supply cabinet storage full; inclusion remains available in current draft.");return false}}
+  function openSupplies(){
+    if(view!=="bench")return;
+    edit("Supply cabinet");
+    const intro=document.createElement("p");intro.textContent="Choose an ingredient. Place, pinch and rotate it in the mold.";fields.append(intro);
+    const tools=document.createElement("div");tools.className="supply-tools";
+    for(const [title,id] of [["Add image","photo"],["Import GLB","modelFile"]]){const b=document.createElement("button");b.textContent=title;b.onclick=()=>$(id).click();tools.append(b)}fields.append(tools);
+    function section(name,assets,personalGroup=false){if(!assets.length)return;const title=document.createElement("small");title.className="supply-heading";title.textContent=name;fields.append(title);const grid=document.createElement("div");grid.className="supply-grid";for(const asset of assets){const b=document.createElement("button"),v=document.createElement("span");b.className="supply-tile";v.textContent=asset.name;
+        if(asset.kind==="image"){const im=document.createElement("img");im.src=asset.src;im.alt="";b.append(im)}
+        else{const cv=document.createElement("canvas");cv.width=120;cv.height=84;try{drawSupplyThumb(cv,asset)}catch{cv.hidden=true}b.append(cv)}
+        b.append(v);b.onclick=()=>{if(drafts.objects.length>=8){msg("Eight inclusions per casting.");return}if(personalGroup)add(asset.kind,asset);else add("supply",{assetId:asset.id,assetVersion:1});sheet.close()};grid.append(b)}
+      fields.append(grid)}
+    section("Personal supplies",personal,true);
+    for(const group of ["Hardware","Jewels","Fragments","Botanicals","Miniatures"])section(group,SupplyLibrary.assets.filter(a=>a.group===group));
+    if(personal.length)button("Manage personal supplies",()=>{edit("Personal supplies");personal.forEach((a,i)=>button("Remove · "+a.name,()=>{if(!confirm("Remove supply? Existing pressings will retain their embedded copy."))return;let next=personal.filter((_,j)=>i!==j);try{localStorage.setItem(SUPPLY_KEY,JSON.stringify(next));personal=next;openSupplies()}catch{msg("Storage unavailable")}},true));button("Back to supplies",openSupplies,true)},true)
+  }
+  function drawSupplyThumb(cv,a){
+    let parts,dim;if(a.kind==="model"){let m=parseMeshGLB(decode64(a.glb));parts=m.parts;dim=1}else{parts=a.parts;dim=Math.max(...a.dimensionsMm)/1000}
+    let g=cv.getContext("2d"),tri=[],cs=Math.cos(.45),sn=Math.sin(.45),ct=Math.cos(-.25),st=Math.sin(-.25),scale=61/dim;
+    g.clearRect(0,0,cv.width,cv.height);
+    for(const m of parts){let col=(typeof m.material==="string"?SupplyLibrary.mat[m.material]:m.material).baseColorFactor,pts=[];for(let i=0;i<m.p.length;i+=3){let [x,y,z]=m.p.slice(i,i+3),q=x*cs+z*sn,w=z*cs-x*sn;pts.push([q,y*ct-w*st,y*st+w*ct])}for(let i=0;i<m.i.length;i+=3){let p=m.i.slice(i,i+3).map(k=>pts[k]),a=p[1].map((x,j)=>x-p[0][j]),b=p[2].map((x,j)=>x-p[0][j]),n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],l=Math.hypot(...n)||1,light=.42+.58*Math.abs((n[0]*-.3+n[1]*.5+n[2]*.8)/l);tri.push({p,z:(p[0][2]+p[1][2]+p[2][2])/3,col:"rgb("+col.slice(0,3).map(x=>Math.round(Math.pow(x,.55)*light*255)).join(",")+")"})}}
+    tri.sort((a,b)=>a.z-b.z);for(const t of tri){g.beginPath();t.p.forEach((p,i)=>{let x=cv.width/2+p[0]*scale,y=cv.height/2-p[1]*scale;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fillStyle=t.col;g.fill()}
+  }
+  $("supplies").onclick=openSupplies;
   $("image").onclick = () => $("photo").click();
+  $("modelFile").onchange=async e=>{let file=e.target.files[0];try{if(!file)return;if(file.size>384*1024)throw Error("GLB exceeds 384 KiB");const buf=await file.arrayBuffer(),m=parseMeshGLB(buf),asset={kind:"model",name:file.name.slice(0,100),glb:encode64(buf)};if(drafts.objects.length>=8)throw Error("Eight inclusions per casting");keepSupply(asset);add("model",asset);sheet.close();msg(m.triangles+" triangles · embedded as a 3D miniature")}catch(err){msg("GLB: "+err.message);const note=document.createElement("p");note.textContent=err.message;fields.prepend(note)}finally{e.target.value=""}};
   $("photo").onchange = (e) => {
-    photoInput(e.target.files[0]);
+    photoInput(e.target.files[0]).then(()=>sheet.close());
     e.target.value = "";
   };
 
