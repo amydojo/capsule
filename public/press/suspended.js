@@ -29,8 +29,8 @@ function primitive(type,rx,ry,rz){
 }
 function createSuspendedInspector(canvas){
  const gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true});if(!gl)throw Error("WebGL unavailable. Flat view remains available.");
- const vs=`attribute vec3 aP;attribute vec2 aUV;attribute vec3 aN;uniform vec2 uRot;uniform float uAspect;uniform int uMode;varying vec3 vN,vLocal;varying vec2 vUV;vec3 rot(vec3 p){float c=cos(uRot.x),s=sin(uRot.x),d=cos(uRot.y),e=sin(uRot.y);vec3 q=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);return vec3(q.x,d*q.y-e*q.z,e*q.y+d*q.z);}void main(){vUV=aUV;vLocal=aP;vN=rot(aN);if(uMode==3){gl_Position=vec4(aP.xy,0.,1.);return;}vec3 p=rot(aP);float z=4.0-p.z;gl_Position=vec4(p.x*3.05/max(1.,uAspect),p.y*3.05*min(1.,uAspect),1.04*z-.8,z);}`;
- const fs=`precision mediump float;uniform int uMode;uniform sampler2D uImage,uScene,uMask;uniform vec2 uResolution;uniform vec3 uColor,uTint,uLayer0,uLayer1,uLayer2;uniform vec3 uCuts;uniform float uType,uOpacity,uMilk,uOpal,uMetal,uRough,uLayerCount;varying vec3 vN,vLocal;varying vec2 vUV;
+ const vs=`attribute vec3 aP;attribute vec2 aUV;attribute vec3 aN;uniform vec2 uRot;uniform float uAspect;uniform mediump int uMode;varying mediump vec3 vN,vLocal;varying mediump vec2 vUV;vec3 rot(vec3 p){float c=cos(uRot.x),s=sin(uRot.x),d=cos(uRot.y),e=sin(uRot.y);vec3 q=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);return vec3(q.x,d*q.y-e*q.z,e*q.y+d*q.z);}void main(){vUV=aUV;vLocal=aP;vN=rot(aN);if(uMode==3){gl_Position=vec4(aP.xy,0.,1.);return;}vec3 p=rot(aP);float z=4.0-p.z;gl_Position=vec4(p.x*3.05/max(1.,uAspect),p.y*3.05*min(1.,uAspect),1.04*z-.8,z);}`;
+ const fs=`precision mediump float;uniform mediump int uMode;uniform sampler2D uImage,uScene,uMask;uniform vec2 uResolution;uniform vec3 uColor,uTint,uLayer0,uLayer1,uLayer2;uniform vec3 uCuts;uniform float uType,uOpacity,uMilk,uOpal,uMetal,uRough,uLayerCount;varying mediump vec3 vN,vLocal;varying mediump vec2 vUV;
  vec3 layer(){float z=clamp((vLocal.z+.26)/.52,0.,1.);vec3 t=uTint;if(uLayerCount>0.5){t=uLayer0;if(uLayerCount>1.5)t=mix(t,uLayer1,smoothstep(uCuts.x-.025,uCuts.x+.025,z));if(uLayerCount>2.5)t=mix(t,uLayer2,smoothstep(uCuts.y-.025,uCuts.y+.025,z));}return t;}
  void main(){vec2 screen=gl_FragCoord.xy/uResolution;if(uMode==3){gl_FragColor=texture2D(uScene,screen);return;}vec3 n=normalize(vN),light=normalize(vec3(-.55,.75,1.));float nd=max(dot(n,light),0.),rim=pow(1.-abs(n.z),3.);vec3 tint=layer();
  if(uMode==0){vec2 maskUV=vec2((vLocal.x*200.+260.)/520.,(270.-vLocal.y*200.)/540.);if(texture2D(uMask,maskUV).a<.45||abs(vLocal.z)>.26)discard;vec4 p=vec4(uColor,uOpacity);if(uType>0.5){p=texture2D(uImage,vUV);if(p.a<.12)discard;}float lit=.48+.52*nd;float shine=pow(max(dot(n,normalize(vec3(-.4,.6,1.))),0.),mix(18.,65.,uMetal));vec3 c=p.rgb*(uType>.5?(.86+.14*abs(n.z)):lit)+vec3(.65,.58,.45)*shine*uMetal+vec3(.30)*shine*(1.-uMetal);gl_FragColor=vec4(clamp(c,0.,1.),p.a*uOpacity);return;}
@@ -40,7 +40,7 @@ function createSuspendedInspector(canvas){
  vec2 off=n.xy*(.008+.037*(1.-abs(n.z)))*(.65+.35*uOpacity);
  vec2 uv=clamp(screen-off,vec2(.001),vec2(.999));vec3 t=texture2D(uScene,uv).rgb;
  vec2 blur=vec2(.0035+.009*uMilk,0.);vec3 haze=(texture2D(uScene,clamp(uv+blur,vec2(.001),vec2(.999))).rgb+texture2D(uScene,clamp(uv-blur,vec2(.001),vec2(.999))).rgb+texture2D(uScene,clamp(uv+blur.yx,vec2(.001),vec2(.999))).rgb+texture2D(uScene,clamp(uv-blur.yx,vec2(.001),vec2(.999))).rgb)*.25;
- t=mix(t,haze,uMilk*.75);float path=.3+.7*(1.-abs(n.z));t*=mix(vec3(1.),tint,.10+.25*path);t=mix(t,mix(tint,vec3(.97,.95,.94),.55),uMilk*(.31+.31*path));vec3 spectral=vec3(.78+.2*sin(n.x*8.+n.z*3.),.81+.15*sin(n.y*7.+2.),.91+.08*sin(n.x*7.-2.));t=mix(t,spectral,uOpal*(.12+.32*rim));float fres=.045+.75*rim;vec3 reflectCol=mix(vec3(.59,.64,.72),vec3(1.,.98,.94),smoothstep(-.3,.7,n.y));t=mix(t,reflectCol,fres*.78);
+ t=mix(t,haze,uMilk*.75);float path=.3+.7*(1.-abs(n.z));t*=mix(vec3(1.),tint,.06+.19*path);t=mix(t,mix(tint,vec3(.97,.95,.94),.55),uMilk*(.31+.31*path));vec3 spectral=vec3(.78+.2*sin(n.x*8.+n.z*3.),.81+.15*sin(n.y*7.+2.),.91+.08*sin(n.x*7.-2.));t=mix(t,spectral,uOpal*(.08+.26*rim));float fres=.045+.75*rim;vec3 reflectCol=mix(vec3(.59,.64,.72),vec3(1.,.98,.94),smoothstep(-.3,.7,n.y));t=mix(t,reflectCol,fres*.86);
  float softbox=pow(max(dot(n,normalize(vec3(-.42,.68,1.))),0.),26.);float strip=pow(max(dot(n,normalize(vec3(-.76,.18,.68))),0.),95.);t+=vec3(.32,.30,.27)*softbox+vec3(.45)*strip;gl_FragColor=vec4(clamp(t,0.,1.),1.);}`;
  const compile=(kind,source)=>{let s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error("Material shader: "+gl.getShaderInfoLog(s));return s};
  const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error("Material program: "+gl.getProgramInfoLog(prog));gl.useProgram(prog);
@@ -50,7 +50,7 @@ function createSuspendedInspector(canvas){
  iv("uImage",0);iv("uScene",1);iv("uMask",2);gl.uniform2f(U("uResolution"),canvas.width,canvas.height);gl.uniform1f(U("uAspect"),canvas.width/canvas.height);
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(let [s,n,k] of [["aP",3,0],["aUV",2,3],["aN",3,5]]){let a=gl.getAttribLocation(prog,s);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,32,k*4)}
  const screen=new Float32Array([-1,-1,0,0,0,0,0,1,1,-1,0,1,0,0,0,1,1,1,0,1,1,0,0,1,-1,-1,0,0,0,0,0,1,1,1,0,1,1,0,0,1,-1,1,0,0,1,0,0,1]);
- let mesh=null,mold="",record=null,yaw=.3,pitch=-.18,items=[],generation=0,disposed=false;
+ let mesh=null,mold="",record=null,yaw=.3,pitch=-.18,items=[],generation=0,disposed=false,signature="";
  const cache=new Map(),geom=new Map(),E=engine();
  const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
  function draw(data){gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,data.length/8)}
@@ -61,7 +61,7 @@ function createSuspendedInspector(canvas){
  let x={texture:null,w:1,h:1,ready:false,wait:[done]};cache.set(key,x);function finish(source){if(disposed)return;gl.activeTexture(gl.TEXTURE0);x.texture=tex();gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);x.w=source.width||source.naturalWidth;x.h=source.height||source.naturalHeight;x.ready=true;for(let cb of x.wait)cb(x);x.wait=[]}
  if(o.kind==="text"){let cv=document.createElement("canvas");cv.width=512;cv.height=128;let g=cv.getContext("2d");g.font="600 64px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#453a37";g.fillText(o.text,256,64,490);finish(cv)}
  else{let im=new Image();im.onload=()=>finish(im);im.onerror=()=>{let cv=document.createElement("canvas");cv.width=cv.height=32;let g=cv.getContext("2d");g.fillStyle="#b8aead";g.fillRect(0,0,32,32);finish(cv)};im.src=key}}
- function build(c){let token=++generation;items=[];let s=E.state(1);
+ function build(c,s){let token=++generation;items=[];
  const item=(data,color,metal=0,opacity=1,image=null)=>items.push({data,color,metal,opacity,image});
  c.objects.forEach((o,i)=>{let a=E.inclusion(o,s,c),x=a.x*.875,y=-a.y,z=((o.depth??(.22+(i%4)*.18))-.5)*.30,rot=-a.rot*Math.PI/180,scale=a.size;
  if(o.kind==="image"||o.kind==="remy"||o.kind==="text"){imageTexture(o,img=>{if(token!==generation)return;let w=o.kind==="text"?.80:.73,h=w*img.h/img.w;if(h>.83){w*=.83/h;h=.83}item(transform(shape("plane",w/2,h/2,0),x,y,z,rot,scale),[1,1,1],0,1,img.texture);render()})}
@@ -80,5 +80,5 @@ function createSuspendedInspector(canvas){
  for(let it of items){unit(0,it.image||white);f("uType",it.image?1:0);rgb("uColor",it.color);f("uMetal",it.metal);f("uOpacity",it.opacity);draw(it.data)}
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);unit(1,scene);unit(0,white);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.clearColor(.831,.807,.756,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);iv("uMode",3);draw(screen);gl.enable(gl.DEPTH_TEST);iv("uMode",2);f("uOpacity",record.density);draw(mesh);
  }
- return {update(c){if(mold!==c.mold){mold=c.mold;mesh=shellMesh(mold);maskFor(mold)}if(record!==c){record=c;build(c)}render()},rotate(a,b){yaw=a;pitch=b;render()},render}
+ return {update(c,source,s=E.state(1)){if(mold!==c.mold){mold=c.mold;mesh=shellMesh(mold);maskFor(mold)}let key=JSON.stringify([c,s.f]);record=c;if(signature!==key){signature=key;build(c,s)}render()},rotate(a,b){yaw=a;pitch=b;render()},render}
 }
