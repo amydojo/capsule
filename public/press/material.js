@@ -555,6 +555,8 @@ export function createStudio(canvas, queue, E) {
         );
     };
   }
+  const importedMeshes=new Map();
+  function imported(glb){if(!importedMeshes.has(glb)){if(importedMeshes.size>=8)importedMeshes.delete(importedMeshes.keys().next().value);importedMeshes.set(glb,parseMeshGLB(decode64(glb)))}return importedMeshes.get(glb)}
   function insert(o, i, c, s) {
     const a = E.inclusion(o, s, c),
       g = new T.Group();
@@ -569,7 +571,7 @@ export function createStudio(canvas, queue, E) {
     g.rotation.z = (-a.rot * Math.PI) / 180;
     g.scale.set(a.size, a.size, Math.min(a.size, 1));
     if(o.kind==="supply"||o.kind==="model"){
-      const src=o.kind==="supply"?SupplyLibrary.get(o.assetId):parseMeshGLB(decode64(o.glb));
+      const src=o.kind==="supply"?SupplyLibrary.get(o.assetId):imported(o.glb);
       if(!src)throw Error("Missing versioned supply");
       const dim=o.kind==="supply"?src.dimensionsMm.map(v=>v/1000):src.dimensions;
       // Fit the complete depth of the object to the casting rather than flattening it.
