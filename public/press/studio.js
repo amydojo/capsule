@@ -72,11 +72,20 @@ function engine(){
  }
  function queue(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()})}
  function currentCast(){return casts.find(c=>c.id===current)}
- function render(){let c=view==="bench"?drafts:currentCast();if(!c)c=drafts;let s=view==="bench"?E.state(0):E.snapshot(c,Date.now());drawScene(c,s,{mold:view!=="vault",edit:view==="bench"});$("fallback").hidden=true;cv.hidden=false;
- const active3D=!!(inspect&&inspector&&((view==="vault"&&currentCast())||(view==="bench"&&c.fill>=.99)));
- $("object3d").hidden=!active3D;$("orbitControls").hidden=!active3D;
- $("inspect3d").hidden=!(view==="vault"&&currentCast()||view==="bench");$("inspect3d").disabled=view==="bench"&&c.fill<.99;$("inspect3d").textContent=inspect?(view==="bench"?"Edit inclusions":"Flat view"):(view==="bench"?"Examine resin in 3D":"Hold in 3D");
- if(active3D){try{inspector.update(c,cv,s);cv.hidden=true}catch(e){inspect=false;$("object3d").hidden=true;$("orbitControls").hidden=true;cv.hidden=false;msg("3D view unavailable: "+e.message)}}
+ function render(){let c=view==="bench"?drafts:currentCast();if(!c)c=drafts;let s=view==="bench"?E.state(0):E.snapshot(c,Date.now());const now=performance.now(),free=(view==="vault"&&!!currentCast())||inspect;
+ const stir=view==="bench"?Math.max(0,(until-now)/1150):0,lifting=view==="vault"?Math.max(0,(demold-now)/900):0
+ if(stir||lifting)queue()
+ if(inspector)try{
+ inspector.update(c,s,{yaw:yaw+.25*lifting,pitch:pitch-.32*lifting,free,light:angle,pouring:animating&&view==="bench",moving:!!(orbitDrag||drag),stir,lifting,scale:zoom})
+ }catch(err){console.error(err);inspector=null;msg("Flat fallback · "+err.message)}
+ if(!inspector&&!loading)drawScene(c,s,{mold:view!=="vault",edit:view==="bench"})
+ if(!loading)$("fallback").hidden=true;cv.hidden=loading||!!inspector;oc.hidden=!inspector
+ $("inspect3d").hidden=!inspector||view!=="bench"
+ $("inspect3d").disabled=c.fill<.99||animating
+ $("inspect3d").textContent=inspect?"Return to mold":"Lift out"
+ $("orbitControls").hidden=!inspector||!free
+ $("hint").textContent=free?"Drag to examine":inspector?"Drag to turn · move inclusions":"Flat preview"
+ $("zoom").hidden=!inspector
  $("stageLabel").textContent=view==="bench"?"WORKBENCH / LIVE MATERIAL":view==="chamber"?"CHAMBER / "+(currentCast()?.id||"NO CAST"):"VAULT / "+(currentCast()?.id||"NO PRESSING");
  $("phaseLabel").textContent=view==="bench"?"UNCURED":currentCast()?E.phase(c,Date.now()).toUpperCase():"EMPTY";
  if(view==="chamber"&&currentCast()){$("progress").value=s.f;$("percent").textContent=Math.round(s.f*100)+"%";$("conversion").textContent=Math.round(s.alpha*100)+"%";$("mobility").textContent=s.gel?"GELLED":Math.round(s.mobility*100)+"%";$("release").disabled=E.phase(c,Date.now())!=="ready";$("timeLeft").textContent=remaining(c)}
@@ -88,22 +97,38 @@ function engine(){
  let root=$("objects");root.replaceChildren();drafts.objects.forEach((o,i)=>{let b=document.createElement("button");b.type="button";b.textContent=o.kind==="text"?o.text:o.kind==="remy"?"Remy / BOX":o.kind==="image"?"Photo "+(i+1):o.kind;b.setAttribute("aria-pressed",String(selected===i));b.onclick=()=>{selected=i;sync();queue()};root.append(b)});
  let o=drafts.objects[selected];$("objControls").hidden=!o;if(o){$("size").value=o.size*100;$("rotation").value=o.rot;$("posX").value=o.x*100;$("posY").value=o.y*100;$("depth").value=Math.round((o.depth??.5)*100);$("depthValue").textContent=Math.round((o.depth??.5)*100)+"%"}$("layerCount").textContent=(drafts.layers||[]).length?drafts.layers.length+" recorded layers":"Single pour";$("layerPour").disabled=animating||drafts.fill>=.99;updateCounts()}
  function add(kind,extra={}){if(drafts.objects.length>=8){msg("Eight inclusions per cast in this release.");return}drafts.objects.push({kind,x:0,y:Math.min(.5,(drafts.objects.length%4-.8)*.19),size:1,rot:0,depth:Math.max(.08,Math.min(.92,drafts.fill<1?drafts.fill:.5)),...extra});selected=drafts.objects.length-1;persist();sync();queue()}
- function tab(name,id){view=name;current=id??null;angle=0;inspect=false;for(let k of ["bench","chamber","vault"]){$(k+"Panel").hidden=k!==name;$(k+"Tab").setAttribute("aria-pressed",String(k===name))}if(name!=="bench"&&!current){let list=casts.filter(c=>name==="vault"?c.released:!c.released);current=list[0]?.id??null}renderLists();queue()}
+ function tab(name,id){view=name;current=id??null;angle=0;$("angle").value=0;inspect=false;yaw=.24;pitch=-.29;$("yaw").value=14;$("pitch").value=-17;zoom=1;$("zoom").textContent="1×";demold=0;for(let k of ["bench","chamber","vault"]){$(k+"Panel").hidden=k!==name;$(k+"Tab").setAttribute("aria-pressed",String(k===name))}if(name!=="bench"&&!current){let list=casts.filter(c=>name==="vault"?c.released:!c.released);current=list[0]?.id??null}renderLists();queue()}
  function updateCounts(){$("chamberCount").textContent=casts.filter(c=>!c.released).length;$("vaultCount").textContent=casts.filter(c=>c.released).length}
  function renderLists(){updateCounts();for(let k of ["chamber","vault"]){let root=$(k+"List");root.replaceChildren();let arr=casts.filter(c=>k==="vault"?c.released:!c.released);if(!arr.length){let p=document.createElement("p");p.className="muted";p.textContent=k==="vault"?"Your finished pressings will live here.":"No casts in the chamber.";root.append(p)}arr.forEach(c=>{let b=document.createElement("button");b.className="record";b.setAttribute("aria-pressed",String(current===c.id));let l=document.createElement("span"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=c.title;sub.textContent=c.id+" / "+c.material+" "+c.mold;l.append(title,sub);right.textContent=k==="vault"?"PRESERVED":E.phase(c,Date.now())==="ready"?"READY":remaining(c);b.append(l,right);b.onclick=()=>tab(k,c.id);root.append(b)})}
  $("chamberDetail").hidden=!(view==="chamber"&&currentCast());$("vaultDetail").hidden=!(view==="vault"&&currentCast());if(view==="vault"&&currentCast()){let c=currentCast();$("recordTitle").textContent=c.title;$("recordId").textContent=c.id+" / "+c.material.toUpperCase()+" / "+c.mold.toUpperCase();$("recordDate").textContent=new Date(c.released).toLocaleString();$("recordRecipe").textContent="Seed "+c.seed+" · "+c.version+" · "+c.objects.length+" inclusions"}}
  async function photoInput(file){if(!file)return;if(!file.type.startsWith("image/")||file.size>20e6){msg("Choose an image smaller than 20 MB.");return}let u=URL.createObjectURL(file);try{let im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});let c=document.createElement("canvas"),scale=Math.min(1,600/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));c.getContext("2d").drawImage(im,0,0,c.width,c.height);add("image",{src:c.toDataURL("image/webp",.78),name:file.name.slice(0,100)});msg("Image added locally. Drag it into position.")}catch{msg("Could not open image.")}finally{URL.revokeObjectURL(u)}}
- function cast(){if(drafts.fill<.99||animating)return;if(casts.length>=30){msg("Thirty saved casts maximum in this local release.");return}let c={...clone(drafts),id:uid(),title:drafts.title.trim()||"Untitled pressing",started:Date.now(),released:null,version:E.version,fill:1};if(c.layers?.length&&c.layers[c.layers.length-1].end!==1){msg("Complete the last layer before casting.");return}let next=[c,...casts];if(!save(next,drafts))return;casts=next;msg("Cast sealed. The chamber tracks elapsed time even when closed.");tab("chamber",c.id)}
- function release(){let c=currentCast();if(!c||E.phase(c,Date.now())!=="ready")return;let next=casts.map(x=>x.id===c.id?{...x,released:Date.now(),finalState:E.state(1)}:x);if(!save(next))return;casts=next;tab("vault",c.id);$("stage").animate?.([{transform:"scale(.97)",opacity:.55},{transform:"scale(1)",opacity:1}],{duration:520,easing:"cubic-bezier(.2,.8,.2,1)"});msg("Pressing released and preserved in your Vault.")}
+ function cast(){if(drafts.fill<.99||animating)return;if(casts.length>=30){msg("Thirty saved casts maximum in this local release.");return}let c={...clone(drafts),id:uid(),renderer:"press-004",title:drafts.title.trim()||"Untitled pressing",started:Date.now(),released:null,version:E.version,fill:1};if(c.layers?.length&&c.layers[c.layers.length-1].end!==1){msg("Complete the last layer before casting.");return}let next=[c,...casts];if(!save(next,drafts))return;casts=next;msg("Cast sealed. The chamber tracks elapsed time even when closed.");tab("chamber",c.id)}
+ function release(){let c=currentCast();if(!c||E.phase(c,Date.now())!=="ready")return;let next=casts.map(x=>x.id===c.id?{...x,released:Date.now(),finalState:E.state(1)}:x);if(!save(next))return;casts=next;tab("vault",c.id);demold=reduced?0:performance.now()+900;msg("Pressing released and preserved in your Vault.")}
  function download(data,name,type){let u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
  function exportImage(){let c=currentCast();if(!c||!c.released)return;drawScene(c,E.state(1),{mold:false,exporting:true});cv.toBlob(b=>{if(!b){msg("Image encoding failed.");queue();return}let u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=c.id+".png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);queue()},"image/png")}
+ const tools=[...document.querySelectorAll('#tools button')]
+ function focusTool(i){
+ tools.forEach((b,j)=>{b.setAttribute('aria-pressed',i===j);document.querySelectorAll('#benchPanel>.section')[j].hidden=i!==j})
+ }
+ tools.forEach((b,i)=>b.onclick=()=>focusTool(i));focusTool(1)
+ let zoom=1,until=0,demold=0,loading=true
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ $("zoom").onclick=()=>{zoom=zoom===1?1.85:1;$("zoom").textContent=zoom===1?"1×":"1.85×";queue()}
  load();sync();tab("bench");
  $("importRecord").onchange=async e=>{let f=e.target.files[0];try{if(!f)return;if(f.size>4000000)throw Error("Record exceeds 4 MB");let c=validatePressing(JSON.parse(await f.text()));let existing=casts.find(x=>x.id===c.id);if(existing){if(!existing.released)throw Error("ID already used by an active cast");tab("vault",existing.id);msg("Existing pressing opened; saved record was not overwritten.");return}if(casts.length>=30)throw Error("Local collection is full");let next=[c,...casts];if(!save(next))return;casts=next;tab("vault",c.id);msg("Original pressing recovered from its manufacturing record. No upload.")}catch(err){msg("Import rejected: "+err.message)}finally{e.target.value=""}};
- $("inspect3d").onclick=()=>{if(view!=="bench"&&!currentCast()?.released)return;if(view==="bench"&&drafts.fill<.99){msg("Fill the mold before examining in 3D.");return}if(inspect){inspect=false;queue();return}try{inspector=inspector||createSuspendedInspector($("object3d"));inspect=true;yaw=.3;pitch=-.18;inspector.rotate(yaw,pitch);$("yaw").value=Math.round(yaw*180/Math.PI);$("pitch").value=Math.round(pitch*180/Math.PI);queue();msg(view==="bench"?"Live optical examination. Choose Edit inclusions to drag on the workbench.":"Drag to examine suspended inclusions and the curved optical interface. Legacy depth is inferred, not measured.")}catch(err){inspect=false;msg(err.message);queue()}};
- function orbit(){if(!inspector)return;inspector.rotate(yaw,pitch);$("yaw").value=Math.round(yaw*180/Math.PI);$("pitch").value=Math.round(pitch*180/Math.PI)}
+ $("inspect3d").onclick=()=>{inspect=!inspect;yaw=.34;pitch=-.28;orbit()}
+ function orbit(){queue();$("yaw").value=Math.round(yaw*180/Math.PI);$("pitch").value=Math.round(pitch*180/Math.PI)}
  $("yaw").oninput=e=>{yaw=+e.target.value*Math.PI/180;orbit()};$("pitch").oninput=e=>{pitch=+e.target.value*Math.PI/180;orbit()};
  $("resetOrbit").onclick=()=>{yaw=.3;pitch=-.18;orbit()};
- const oc=$("object3d");oc.onpointerdown=e=>{orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY};oc.setPointerCapture(e.pointerId)};oc.onpointermove=e=>{if(!orbitDrag||orbitDrag.id!==e.pointerId)return;yaw+= (e.clientX-orbitDrag.x)*.012;while(yaw>Math.PI)yaw-=2*Math.PI;while(yaw< -Math.PI)yaw+=2*Math.PI;pitch=E.clamp(pitch+(e.clientY-orbitDrag.y)*.012,-1.45,1.45);orbitDrag.x=e.clientX;orbitDrag.y=e.clientY;orbit()};oc.onpointerup=oc.onpointercancel=oc.onlostpointercapture=()=>orbitDrag=null;oc.addEventListener("webglcontextlost",e=>{e.preventDefault();inspect=false;inspector=null;msg("3D context lost. Flat view restored.");queue()});
+ const oc=$("object3d");oc.onpointerdown=e=>{
+ if(!inspector||orbitDrag||drag)return
+ if(view==="bench"&&!inspect&&Math.abs(Math.cos(yaw)*Math.cos(pitch))>.25){
+ const p=inspector.pointer(e)
+ if(p.index!==undefined){
+ selected=p.index;const o=drafts.objects[selected];drag={id:e.pointerId,dx:o.x-p.x,dy:o.y-p.y}
+ oc.setPointerCapture(e.pointerId);focusTool(2);sync();return
+ }}
+ orbitDrag={id:e.pointerId,x:e.clientX,y:e.clientY};oc.setPointerCapture(e.pointerId)};oc.onpointermove=e=>{if(drag){cv.onpointermove(e);return}if(!orbitDrag||orbitDrag.id!==e.pointerId)return;yaw+= (e.clientX-orbitDrag.x)*.012;while(yaw>Math.PI)yaw-=2*Math.PI;while(yaw< -Math.PI)yaw+=2*Math.PI;pitch=E.clamp(pitch+(e.clientY-orbitDrag.y)*.012,-1.45,1.45);orbitDrag.x=e.clientX;orbitDrag.y=e.clientY;orbit()};oc.onpointerup=oc.onpointercancel=oc.onlostpointercapture=()=>{orbitDrag=null;endDrag();queue()};oc.addEventListener("webglcontextlost",e=>{e.preventDefault();inspect=false;inspector=null;msg("3D context lost. Flat view restored.");queue()});
  $("benchTab").onclick=()=>tab("bench");$("chamberTab").onclick=()=>tab("chamber");$("vaultTab").onclick=()=>tab("vault");
  $("name").onchange=e=>{drafts.title=e.target.value.slice(0,80);persist()};$("duration").onchange=e=>{drafts.duration=Number(e.target.value);persist()};
  for(let id of ["density","sparkle","bubbles"])$(id).oninput=e=>{drafts[id]=+e.target.value/100;persist();queue()};
@@ -111,19 +136,25 @@ function engine(){
  $("photo").onchange=e=>{photoInput(e.target.files[0]);e.target.value=""};$("textAdd").onclick=()=>{let t=$("textInput").value.trim();if(t){add("text",{text:t.slice(0,28)});$("textInput").value=""}};
  for(let kind of ["remy","chain","bead","eye"])$(kind+"Add").onclick=()=>add(kind);
  $("removeObj").onclick=()=>{if(selected<0)return;drafts.objects.splice(selected,1);selected=-1;persist();sync();queue()};
- $("stir").onclick=()=>{drafts.stir+=1;drafts.bubbles=Math.min(1,drafts.bubbles+.018);persist();sync();queue()};
+ $("stir").onclick=()=>{until=reduced?0:performance.now()+1150;drafts.stir+=1;drafts.bubbles=Math.min(1,drafts.bubbles+.018);persist();sync();queue()};
  $("empty").onclick=()=>{if(animating)return;inspect=false;drafts.fill=0;drafts.layers=[];persist();sync();queue()};
  $("depth").oninput=e=>{let o=drafts.objects[selected];if(o){o.depth=+e.target.value/100;$("depthValue").textContent=e.target.value+"%";persist();queue()}};
  $("layerPour").onclick=()=>{if(animating||drafts.fill>=.99)return;drafts.layers=drafts.layers||[];let end=drafts.layers.length>=2?1:Math.min(1,Math.round((drafts.fill+1/3)*1000000)/1000000);if(end>.99999)end=1;drafts.layers.push({end,pigment:drafts.pigment});drafts.fill=end;persist();sync();queue();msg("Layer "+drafts.layers.length+" deposited. Change pigment or embed before the next layer.")};
- $("pour").onclick=()=>{if(animating)return;inspect=false;animating=true;drafts.fill=0;drafts.layers=[];sync();let t=performance.now();function tick(n){drafts.fill=E.clamp((n-t)/1100);$("volume").textContent=Math.round(drafts.fill*100)+"%";queue();if(drafts.fill<1)requestAnimationFrame(tick);else{animating=false;persist();sync();msg("Mold filled. Ready to cast.")}}requestAnimationFrame(tick)};
- $("cast").onclick=cast;$("release").onclick=release;$("newCast").onclick=()=>{drafts=newDraft();selected=-1;persist();sync();tab("bench")};$("png").onclick=()=>{if(!inspect||!inspector){exportImage();return}let c=currentCast();$("object3d").toBlob(b=>{if(!b){msg("Photo failed; switch to flat view.");return}let u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=c.id+"-3d.png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},"image/png")};$("json").onclick=()=>{let c=currentCast();if(c?.released)download(JSON.stringify(c,null,2),c.id+".json","application/json")};
+ $("pour").onclick=()=>{if(animating)return;inspect=false;animating=true;drafts.fill=0;drafts.layers=[];sync();let t=performance.now();function tick(n){drafts.fill=reduced?1:E.clamp((n-t)/1650);$("volume").textContent=Math.round(drafts.fill*100)+"%";queue();if(drafts.fill<1)requestAnimationFrame(tick);else{animating=false;persist();sync();msg("Mold filled. Ready to cast.")}}requestAnimationFrame(tick)};
+ $("cast").onclick=cast;$("release").onclick=release;$("newCast").onclick=()=>{drafts=newDraft();selected=-1;persist();sync();tab("bench")};$("png").onclick=()=>{if(!inspector||!currentCast()?.renderer){exportImage();return}let c=currentCast();$("object3d").toBlob(b=>{if(!b){msg("Photo failed; switch to flat view.");return}let u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=c.id+"-3d.png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},"image/png")};$("json").onclick=()=>{let c=currentCast();if(c?.released)download(JSON.stringify(c,null,2),c.id+".json","application/json")};
  $("delete").onclick=()=>{let c=currentCast();if(!c||!confirm("Remove this pressing from this browser?"))return;let next=casts.filter(x=>x.id!==c.id);if(save(next)){casts=next;tab(view);msg("Pressing removed.")}};
  $("angle").oninput=e=>{angle=+e.target.value;queue()};
- function coords(e){let b=cv.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width*W-W/2)/175,y:((e.clientY-b.top)/b.height*H-H/2)/200}}
+ function coords(e){if(inspector)return inspector.pointer(e);let b=cv.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width*W-W/2)/175,y:((e.clientY-b.top)/b.height*H-H/2)/200}}
  cv.onpointerdown=e=>{if(view!=="bench"||!drafts.objects.length)return;let p=coords(e),best=-1,dist=Infinity;drafts.objects.forEach((o,i)=>{let d=Math.hypot(o.x-p.x,o.y-p.y);if(d<dist&&d<.38*o.size){dist=d;best=i}});if(best<0)return;selected=best;let o=drafts.objects[best];drag={id:e.pointerId,dx:o.x-p.x,dy:o.y-p.y};cv.setPointerCapture(e.pointerId);sync();queue()};
  cv.onpointermove=e=>{if(drag&&drag.id===e.pointerId&&drafts.objects[selected]){let p=coords(e),o=drafts.objects[selected];o.x=E.clamp(p.x+drag.dx,-.66,.66);o.y=E.clamp(p.y+drag.dy,-.65,.65);$("posX").value=o.x*100;$("posY").value=o.y*100;queue()}else if(view!=="bench"&&e.pointerType==="mouse"){let b=cv.getBoundingClientRect();angle=E.clamp(((e.clientX-b.left)/b.width-.5)*180,-90,90);$("angle").value=angle;queue()}};
  function endDrag(){if(drag){drag=null;persist()}}cv.onpointerup=endDrag;cv.onpointercancel=endDrag;cv.onlostpointercapture=endDrag;
  window.addEventListener("storage",e=>{if(e.key===KEY){load();sync();renderLists();queue()}});
- setInterval(()=>{if(view==="chamber"){renderLists();queue()}},1000);
- msg("Studio ready · local-first · simulated material, not real epoxy.");
+ let lastChamberTick=""
+ setInterval(()=>{
+ if(view!=="chamber")return
+ const c=currentCast(),tick=c?c.id+remaining(c):""
+ if(lastChamberTick!==tick){renderLists();queue();lastChamberTick=tick}
+ },1000);
+ msg("Local collection · Simulated cure")
+ import('./material.js').then(({createStudio})=>{inspector=createStudio(oc,queue,E);loading=false;queue()}).catch(e=>{loading=false;queue();console.error(e);msg("Flat preview · 3D unavailable")})
 })();

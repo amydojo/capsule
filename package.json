@@ -4,6 +4,10 @@
   "description": "Object Continuity System for preserving ordinary objects as future artifacts",
   "type": "module",
   "scripts": {
+    "press:vendor": "node scripts/press-vendor.mjs",
+    "predev": "npm run press:vendor",
+    "predev:host": "npm run press:vendor",
+    "prebuild": "npm run press:vendor",
     "dev": "vite",
     "dev:host": "vite --host 0.0.0.0",
     "server": "node server/index.js",
@@ -24,6 +28,7 @@
   },
   "homepage": "https://github.com/amydojo/capsule#readme",
   "dependencies": {
+    "three": "0.180.0",
     "concurrently": "^10.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

@@ -1,0 +1,1 @@
+{"private":true,"type":"module","dependencies":{"three":"0.180.0"},"scripts":{"build":"mkdir -p vendor && cp node_modules/three/build/three.core.min.js node_modules/three/build/three.module.min.js vendor/ && cp node_modules/three/LICENSE vendor/"}}
