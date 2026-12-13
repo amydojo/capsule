@@ -105,8 +105,8 @@ function engine(){
       const src=c.toDataURL("image/webp",0.78);
       const asset={kind:"image",src,name:file.name.slice(0,100)};
       if(src.length>1500000)throw Error("Image too large after compression");
-      keepSupply(asset);add("image",asset);
-      msg("Image saved to personal supplies. Drag it into position.");
+      const kept=keepSupply(asset);add("image",asset);
+      if(kept)msg("Image available in personal supplies.");
     } catch(e) {
       msg("Image: "+e.message);
     } finally {
@@ -380,7 +380,7 @@ function engine(){
       ...extra,
     });
     selected = drafts.objects.length - 1;
-    if(!save()){drafts.objects.pop();selected=-1;sync();return;}sync();
+    if(JSON.stringify(drafts).length>1600000){drafts.objects.pop();selected=-1;sync();msg("Cast exceeds portable recipe budget; use smaller source files.");return;}if(!save()){drafts.objects.pop();selected=-1;sync();return;}sync();
   }
   function edit(title) {
     fields.replaceChildren();
@@ -558,7 +558,7 @@ function engine(){
   }
   $("supplies").onclick=openSupplies;
   $("image").onclick = () => $("photo").click();
-  $("modelFile").onchange=async e=>{let file=e.target.files[0];try{if(!file)return;if(file.size>384*1024)throw Error("GLB exceeds 384 KiB");const buf=await file.arrayBuffer(),m=parseMeshGLB(buf),asset={kind:"model",name:file.name.slice(0,100),glb:encode64(buf)};if(drafts.objects.length>=8)throw Error("Eight inclusions per casting");keepSupply(asset);add("model",asset);sheet.close();msg(m.triangles+" triangles · embedded as a 3D miniature")}catch(err){msg("GLB: "+err.message);const note=document.createElement("p");note.textContent=err.message;fields.prepend(note)}finally{e.target.value=""}};
+  $("modelFile").onchange=async e=>{let file=e.target.files[0];try{if(!file)return;if(file.size>384*1024)throw Error("GLB exceeds 384 KiB");const buf=await file.arrayBuffer(),m=parseMeshGLB(buf),asset={kind:"model",name:file.name.slice(0,100),glb:encode64(buf)};if(drafts.objects.length>=8)throw Error("Eight inclusions per casting");const kept=keepSupply(asset);add("model",asset);sheet.close();if(kept)msg(m.triangles+" triangles · saved as a personal miniature")}catch(err){msg("GLB: "+err.message);const note=document.createElement("p");note.textContent=err.message;fields.prepend(note)}finally{e.target.value=""}};
   $("photo").onchange = (e) => {
     photoInput(e.target.files[0]).then(()=>sheet.close());
     e.target.value = "";
