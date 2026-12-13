@@ -1,4 +1,48 @@
-# Capsule
+# CAPSULE
+### Object Continuity System · MAPO DOFU™ INDUSTRIES
+
+**Preserve what matters. Give it a form you can keep.**
+
+CAPSULE is a personal preservation and creative manufacturing environment. Ordinary objects, memories and digital artifacts can become lasting, examinable records or authored collectibles. It is not a conventional scrapbook, card generator, marketplace or engineering dashboard.
+
+## Reconciliation 001 — 2026-12-13
+
+The original Object Continuity System remains valid. PRESS extends it with a second creation pathway: manufacture a digital object through a meaningful material process, then preserve it. The first playable workshop is Resin Studio.
+
+| Layer | Responsibility |
+| --- | --- |
+| CAPSULE | Product, preservation, provenance, lifecycle, Vault and Rediscover |
+| PRESS | Creative workshop: deposit, mold, mix, embed, pour, cast, cure, demold |
+| Pressing | A manufactured collectible artifact, not a separate application |
+| Frame Atlas | Research lineage and future reusable design engine: frame, attribute, glyph, surface, artwork |
+| Matter Engine | Versioned material simulation, particles and optical behavior |
+| Remy Relics | First signature creative kit, not a separate competing product |
+| HOVER BONE / Foreign Matter | Future native input and material collections; not yet integrated |
+
+## Current release state
+
+- Main retains the original preservation experience.
+- `feat/press-resin-studio-001` contains the standalone workshop at `public/press/index.html`, a Vault entry link, and the /press rewrite.
+- The protected standalone Vercel preview is deployed; the full CAPSULE app integration is not merged or redeployed. Preview storage and existing CAPSULE storage are separate.
+- Matter Engine 001 is dimensionless, deterministic and reduced-dimensional. It is not calibrated chemistry or full fluid dynamics.
+- Numerical and mocked-DOM workflow checks passed. Actual browser/iPhone visual and interaction acceptance remains outstanding.
+
+## Start here
+
+- [Product canon and scope](docs/PRODUCT_CANON.md)
+- [Research lineage and material model](docs/MATTER_RESEARCH.md)
+- [Architecture, state contract and release gates](docs/PRESS_ARCHITECTURE.md)
+- [Agent collaboration rules](AGENTS.md)
+- [Workshop operator/developer notes](public/press/README.md)
+- Original Figma: [CAPSULE OS / balanced screen grid v3](https://www.figma.com/design/AeFWuMgv3UQriQMhxuZ1nA?node-id=71-3)
+
+Run `npm install` and `npm run dev`, then open `/press/index.html` for the workshop or `/archive` for the existing Vault. PRESS runs locally without an API key. The original AI-backed preservation workflow still has optional backend setup below.
+
+**Release discipline:** qualify the complete craft loop before increasing scientific complexity. No parallel competing products. No changes to existing artifact records without migration design.
+
+---
+
+## Original preservation MVP — retained reference
 
 Capsule is an Object Continuity System for preserving ordinary objects as future artifacts. It is not a journal, scrapbook, photo album, or nostalgia app.
 

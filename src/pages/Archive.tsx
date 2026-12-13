@@ -78,6 +78,7 @@ export default function Archive() {
       />
 
       <section className="pt-8">
+        <a href="/press/index.html" className="mb-5 flex items-center justify-between rounded-[18px] border border-white/15 bg-white/[0.055] p-4 text-white"><span><span className="mono-label block text-[0.48rem] text-[var(--capsule-linen-ash)]">PRESS / Creative workshop</span><span className="mt-2 block text-sm font-medium">Resin studio</span></span><span aria-hidden="true">↗</span></a>
         <h1 className="text-[1.78rem] font-medium leading-[1.02] tracking-normal text-white">All Objects</h1>
         <p className="mt-2 font-mono text-[0.56rem] text-[var(--capsule-linen-ash)]">{objectCountLabel}</p>
         <div className="mt-7 h-px bg-white/12" />
