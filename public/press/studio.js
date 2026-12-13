@@ -44,7 +44,7 @@ function engine(){
  // An explicit physical tray and recessed mold, not a generic image background.
  g.save();g.translate(0,9);g.shadowColor="#2b231c65";g.shadowBlur=30;g.shadowOffsetY=18;moldPath(c.mold,mold?1.14:1.02);fill(mold?"#6b686b":"#625f65");g.restore();
  if(mold){moldPath(c.mold,1.14);fill(gradient(80,55,430,480,[[0,"#929096"],[.4,"#6d6b72"],[1,"#4b4a51"]]));g.strokeStyle="#aaa8ac";g.lineWidth=2;g.stroke();moldPath(c.mold,1.04);fill("#393a40")}
- const f=E.clamp(c.fill??1),liq=c.material==="Clear"?.08:c.material==="Milk"?.72:.39,alpha=s.alpha,shift=angle/90;
+ const f=E.clamp(c.fill??1),liq=E.clamp((c.material==="Clear"?.08:c.material==="Milk"?.72:.39)*(.60+.80*c.density)),alpha=s.alpha,shift=angle/90;
  g.save();moldPath(c.mold);g.clip();
  g.fillStyle=radial(220+shift*36,175,365,[[0,"#f5f3f2"],[.47,"#b8b1bb"],[1,"#72707b"]]);g.fillRect(0,0,W,H);
  // Fill height is a reduced-dimensional volume proxy; the surface advances as resin is poured.
