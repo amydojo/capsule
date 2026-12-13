@@ -18,7 +18,7 @@ function validatePressing(input){
  if(o.kind==="image"){if(typeof o.src!=="string"||o.src.length>1500000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(o.src))fail("Invalid embedded image");q.src=o.src;q.name=typeof o.name==="string"?o.name.slice(0,100):"Image"}return q});
  const s=c.finalState;if(!s||s.f!==1||s.alpha!==1||s.mobility!==0||s.travel!==1||s.gel!==true||s.viscosity!==10000)fail("Invalid or incomplete released state");
  let layers;if(c.layers!==undefined){if(!Array.isArray(c.layers)||c.layers.length>3)fail('Invalid pour layers');let prev=0;layers=c.layers.map(l=>{if(!l||!isNum(l.end,0,1)||l.end<=prev||typeof l.pigment!=='string'||!/^#[0-9a-fA-F]{6}$/.test(l.pigment))fail('Invalid pour layer');prev=l.end;return {end:l.end,pigment:l.pigment}});if(layers.length&&prev!==1)fail('Incomplete layer sequence')}
- return {...(c.renderer==="press-004"?{renderer:c.renderer}:{}),...(layers?{layers}:{}),id:c.id,title:c.title,mold:c.mold,material:c.material,pigment:c.pigment,density:c.density,sparkle:c.sparkle,bubbles:c.bubbles,stir:c.stir,fill:1,seed:c.seed,objects,duration:c.duration,started:c.started,released:c.released,version:c.version,finalState:{f:1,alpha:1,mobility:0,travel:1,gel:true,viscosity:10000}};
+ return {...(["press-004","press-006"].includes(c.renderer)?{renderer:c.renderer}:{}),...(layers?{layers}:{}),id:c.id,title:c.title,mold:c.mold,material:c.material,pigment:c.pigment,density:c.density,sparkle:c.sparkle,bubbles:c.bubbles,stir:c.stir,fill:1,seed:c.seed,objects,duration:c.duration,started:c.started,released:c.released,version:c.version,finalState:{f:1,alpha:1,mobility:0,travel:1,gel:true,viscosity:10000}};
 }
 function makeMesh(mold){
  const W=520,H=540,cx=260,cy=270,outline=[];

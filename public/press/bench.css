@@ -542,3 +542,53 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+#serial {
+  color: var(--red);
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+}
+#record {
+  font-size: clamp(25px, 3.9svh, 42px);
+  margin: 8px 0 4px;
+}
+#info {
+  color: #514a40;
+  margin: 5px 0 12px;
+}
+#provenance {
+  display: flex;
+  justify-content: space-between;
+  font:
+    10px ui-monospace,
+    monospace;
+  color: #696154;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+#fields .registry {
+  display: grid;
+  gap: 5px;
+  padding: 14px 0;
+  color: var(--ink);
+}
+.registry span {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+.registry small {
+  color: #766a5b;
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 0.05em;
+}
+#exports button {
+  font-size: 12px;
+  color: var(--ink);
+}
+#exports #remove {
+  color: #83766d;
+}

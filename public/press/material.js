@@ -72,11 +72,13 @@ const white = new T.Color(0xffffff),
   V = T.Vector3;
 // The same contour carries the silicone lip, liquid contact line and polished edge.
 function profile(points, rows) {
-  const positions = [],
+  const perimeter = [],
+    positions = [],
     indices = [],
     n = points.length;
   rows.forEach(([radius, height], j) =>
     points.forEach(([x, y], i) => {
+      perimeter.push(radius);
       positions.push(
         x * radius,
         y * radius,
@@ -91,6 +93,7 @@ function profile(points, rows) {
   );
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("perimeter", new T.Float32BufferAttribute(perimeter, 1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -151,6 +154,15 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
+    heights: new V(-0.132, 0, 0.132),
+    modern: 0,
+    cloudiness: 0,
+    suspended: 0,
+    rearFilm: null,
+    midFilm: null,
+    frontFilm: null,
+    localView: new T.Matrix4(),
+    localProjection: new T.Matrix4(),
     flow: 0,
     opal: 0,
     tag: 0,
@@ -166,14 +178,42 @@ function resin() {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, fields);
     shader.vertexShader =
-      "varying vec3 localP;\n" +
+      "attribute float perimeter; varying float radial; varying vec3 localP;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n localP=position;",
+        "#include <begin_vertex>\n radial=perimeter;localP=position;",
       );
     shader.fragmentShader =
-      `varying vec3 localP;
+      `varying float radial; varying vec3 localP;
  uniform float flow,opal,tag,seed,cut1,cut2;
+ uniform vec3 heights; uniform float modern,cloudiness,suspended;
+ uniform sampler2D rearFilm,midFilm,frontFilm;
+ uniform mat4 localView,localProjection;
+ // Trace from the curved entrance face to a capture plane. The three
+ // captures contain real depth-tested meshes under the current studio rig.
+ vec3 throughPlane(sampler2D film, float height, vec3 ray, vec3 base, float facing){
+   float distanceInBody=clamp((height-localP.z)*sign(ray.z)/max(.32,abs(ray.z)),0.,.63);
+   vec4 h=localProjection*vec4(localP+ray*distanceInBody,1.);
+   vec2 uv=.5+.5*h.xy/h.w;
+   vec4 surface=localProjection*vec4(localP,1.);
+   vec2 original=.5+.5*surface.xy/surface.w;
+   uv=mix(original,uv,.90*smoothstep(.16,.64,abs(facing)));
+   vec4 art=texture2D(film,uv);
+   float path=distanceInBody;
+   vec2 d=vec2(.00048+.002*path+.003*cloudiness,0.);
+   vec4 soft=(texture2D(film,uv+d)+texture2D(film,uv-d)+texture2D(film,uv+d.yx)+texture2D(film,uv-d.yx))*.25;
+   art=mix(art,soft,.075+.48*path+.28*cloudiness);
+   // Project a faint soft shadow behind the inclusion, with separation
+   // proportional to the space between it and the exit surface.
+   float gap=max(.0,.18+height*sign(facing));
+   vec2 penumbra=vec2(.002+gap*.012,0.);
+   vec2 under=uv+vec2(-.046,.060)*gap;
+   float shade=.25*(texture2D(film,under+penumbra).a+texture2D(film,under-penumbra).a+
+    texture2D(film,under+penumbra.yx).a+texture2D(film,under-penumbra.yx).a);
+   base*=1.-shade*.23;
+   float clarity=exp(-path*(.52+cloudiness*2.35))*(1.-cloudiness*.19);
+   return base*(1.-art.a*clarity)+art.rgb*clarity;
+ }
  uniform vec3 dyeA,dyeB,dyeC;
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float cloud(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -189,6 +229,7 @@ function resin() {
  vec3 pigment=mix(mix(dyeA,dyeB,smoothstep(cut1-.02,cut1+.02,level)),dyeC,smoothstep(cut2-.02,cut2+.02,level));
  float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
  vec3 fire=.5+.5*cos(vec3(0.,2.1,4.2)+vein*6.+grazing*9.+normal.x*3.);
+ if(modern>.5)fire=mix(vec3(.63,.74,.84),mix(vec3(.98,.63,.43),vec3(.19,.83,.78),fire.g),smoothstep(.18,.93,fire.r));
  totalDiffuse*=pigment*(1.+.18*vein);
  totalDiffuse+=opal*fire*fire*(.27+.17*vein);
  ` +
@@ -204,7 +245,40 @@ function resin() {
               "material.attenuationColor = attenuationColor*pigment;",
             ) +
           `
- totalDiffuse*=1.-.63*smoothstep(.12,.77,grazing);
+ if(modern>.5){
+   // Shorter optical paths retain contrast. Keep the front specular lobe
+   // separate so that the same strip light travels over every inclusion.
+   float edge=smoothstep(.10,.74,grazing);
+   totalDiffuse*=1.-.37*edge;
+   totalDiffuse+=vec3(.038,.069,.074)*edge;
+   vec3 objectNormal=transpose(mat3(localView))*normal;
+   float wall=1.-smoothstep(.10,.86,abs(objectNormal.z));
+   float bead=exp(-pow(abs(localP.z+.137)*37.,2.));
+   float crown=exp(-pow(abs(localP.z-.116)*50.,2.));
+   totalDiffuse=mix(totalDiffuse,totalDiffuse*vec3(.51,.64,.68)+vec3(.07,.066,.047),wall*.85);
+   totalDiffuse+=wall*(.26*bead+.11*crown)*vec3(.98,1.,.99);
+   // Optical roll-off across the cast shoulder. The inner light line
+   // follows the contour rather than a rectangular screen-space border.
+   float inner=exp(-pow(abs(radial-.914)*60.,2.));
+   float line=exp(-pow(abs(radial-.948)*105.,2.));
+   float incidence=.5+.5*dot(normal,normalize(vec3(-.52,.82,.25)));
+   float thicknessBand=smoothstep(.86,.97,radial);
+   totalDiffuse*=1.-.23*inner-.22*thicknessBand;
+   totalDiffuse+=vec3(.72,.88,1.)*(.34*line+.16*thicknessBand)*incidence;
+   vec3 bare=totalDiffuse;
+   if(suspended>.5){
+     vec3 incident=normalize(-vViewPosition);
+     vec3 direction=transpose(mat3(localView))*refract(incident,normal,1./1.49);
+     float side=localView[2].z;
+     if(side>0.)totalDiffuse=throughPlane(rearFilm,heights.x,direction,totalDiffuse,side);
+     else totalDiffuse=throughPlane(frontFilm,heights.z,direction,totalDiffuse,side);
+     totalDiffuse=throughPlane(midFilm,heights.y,direction,totalDiffuse,side);
+     if(side>0.)totalDiffuse=throughPlane(frontFilm,heights.z,direction,totalDiffuse,side);
+     else totalDiffuse=throughPlane(rearFilm,heights.x,direction,totalDiffuse,side);
+   }
+   totalDiffuse=mix(totalDiffuse,bare,wall*smoothstep(.18,.58,abs(localView[2].z)));
+   totalSpecular*=.59;
+ }else totalDiffuse*=1.-.63*smoothstep(.12,.77,grazing);
  totalDiffuse+=opal*fire*fire*(.068+.065*grazing);
  `,
       );
@@ -401,7 +475,7 @@ export function createStudio(canvas, queue, E) {
       z = -0.19 + 0.38 * f,
       h = Math.min(0.065, f * 0.14),
       wet = 1 - s.alpha;
-    const k = [shape, f, wet, pouring, swirl].join("/");
+    const k = [modern, shape, f, wet, pouring, swirl].join("/");
     if (k === geometryKey) return;
     geometryKey = k;
     const rows = [
@@ -415,7 +489,24 @@ export function createStudio(canvas, queue, E) {
       [0.977, z - h * 0.13],
       [0.95, z],
     ];
-    for (let i = 47; i >= 0; i--) {
+    if (modern) {
+      // Rounded heel, long shoulder and continuously tangent rolled rim.
+      rows.length = 0;
+      const radius = Math.min(f * 0.17, 0.086);
+      rows.push([0, -0.19], [0.88, -0.19]);
+      for (let j = 0; j <= 10; j++) {
+        const a = (j * Math.PI) / 20;
+        rows.push([
+          0.916 + 0.084 * Math.sin(a),
+          -0.19 + radius * 0.72 * (1 - Math.cos(a)),
+        ]);
+      }
+      for (let j = 0; j <= 14; j++) {
+        const a = (j * Math.PI) / 28;
+        rows.push([0.89 + 0.11 * Math.cos(a), z - radius * (1 - Math.sin(a))]);
+      }
+    }
+    for (let i = modern ? 44 : 47; i >= 0; i--) {
       const t = i / 50;
       rows.push([
         t,
@@ -423,8 +514,13 @@ export function createStudio(canvas, queue, E) {
           const d = Math.hypot(x * t - 0.09, y * t - 0.05);
           return (
             z +
-            (0.061 - 0.016 * wet) * (1 - t * t * (x * x + y * y) * 0.84) +
-            wet * 0.023 * Math.exp((t - 0.94) * 33) +
+            (modern
+              ? (0.088 - 0.023 * wet) *
+                Math.min(1, 4 * f) *
+                Math.max(0, 1 - (t / 0.89) ** 2) *
+                (0.98 + 0.02 * t * t * (x * x + y * y))
+              : (0.061 - 0.016 * wet) * (1 - t * t * (x * x + y * y) * 0.84)) +
+            wet * (modern ? 0.009 : 0.023) * Math.exp((t - 0.94) * 33) +
             (pouring
               ? 0.024 * Math.sin(36 * d - 28 * f) * Math.exp(-3 * d)
               : 0) +
@@ -466,7 +562,8 @@ export function createStudio(canvas, queue, E) {
     g.position.set(
       a.x * 0.875,
       -a.y,
-      ((a.depth ?? 0.22 + (i % 4) * 0.18) - 0.5) * 0.245,
+      ((a.depth ?? 0.22 + (i % 4) * 0.18) - 0.5) *
+        (modern ? (o.kind === "bead" ? 0.222 : 0.292) : 0.245),
     );
     g.rotation.z = (-a.rot * Math.PI) / 180;
     g.scale.set(a.size, a.size, Math.min(a.size, 1));
@@ -549,6 +646,7 @@ export function createStudio(canvas, queue, E) {
   }
   function populate(c, s) {
     const sig = JSON.stringify([
+      modern,
       c.objects,
       c.seed,
       c.bubbles,
@@ -578,7 +676,7 @@ export function createStudio(canvas, queue, E) {
       )
         continue;
       const air = p.kind === "bubble",
-        r = p.r * 0.79;
+        r = p.r * (modern ? (air ? 0.58 : 0.44) : 0.79);
       const dot = add(
         contents,
         new T.SphereGeometry(r, 12, 8),
@@ -587,6 +685,19 @@ export function createStudio(canvas, queue, E) {
         y,
         z,
       );
+      if (air && modern) {
+        // A trapped void has a bright crescent, a clear core and a dark rim.
+        dot.material.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `
+          float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),.64);
+          float glint=pow(max(0.,dot(normal,normalize(vec3(-.43,.59,.68)))),18.);
+          outgoingLight=mix(vec3(.54,.53,.48),vec3(.043,.057,.055),rim)+glint*4.+vec3(.9)*rim*max(0.,-normal.y);
+          #include <opaque_fragment>`,
+          );
+        };
+      }
       if (!air) {
         dot.scale.set(1.5, 0.8, 0.15);
         dot.rotation.set(rng() * 3, rng() * 3, rng() * 3);
@@ -594,11 +705,53 @@ export function createStudio(canvas, queue, E) {
       dot.userData.xy = [x, y];
     }
   }
+  let modern = false;
+  const films = ["rearFilm", "midFilm", "frontFilm"].map((name, i) => {
+    const target = new T.WebGLRenderTarget(1, 1, {
+      type: renderer.extensions.has("EXT_color_buffer_float")
+        ? T.HalfFloatType
+        : T.UnsignedByteType,
+    });
+    glass.userData.fields[name].value = target.texture;
+    return target;
+  });
+  function expose(width, enabled) {
+    const u = glass.userData.fields;
+    u.suspended.value = enabled ? 1 : 0;
+    if (!enabled) return;
+    camera.updateMatrixWorld();
+    u.localView.value.multiplyMatrices(
+      camera.matrixWorldInverse,
+      body.matrixWorld,
+    );
+    u.localProjection.value.multiplyMatrices(
+      camera.projectionMatrix,
+      u.localView.value,
+    );
+    const lights = key.layers.mask;
+    key.layers.enableAll();
+    renderer.setClearColor(0, 0);
+    try {
+      for (let i = 0; i < 3; i++) {
+        const film = films[i];
+        film.setSize(width, (width * 540) / 520);
+        renderer.setRenderTarget(film);
+        camera.layers.set(i + 1);
+        renderer.render(scene, camera);
+      }
+    } finally {
+      key.layers.mask = lights;
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0, 1);
+      camera.layers.set(0);
+    }
+  }
   function update(
     c,
     s,
     { yaw, pitch, light, free, pouring, stir, lifting, scale, moving },
   ) {
+    modern = !c.id || c.renderer === "press-006";
     const fast = moving || pouring || stir > 0 || lifting > 0;
     const width = fast ? 390 : 780;
     if (canvas.width !== width)
@@ -620,11 +773,19 @@ export function createStudio(canvas, queue, E) {
       free ? 0.91 * Math.max(0.32, Math.abs(Math.cos(pitch))) : 1,
       1,
     );
-    shadow.material.opacity = free ? 0.49 : 0.74;
+    shadow.material.opacity = free ? (modern ? 0.37 : 0.49) : 0.74;
+    shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
+    bore.material.metalness = modern ? 0.46 : 0.8;
+    bore.material.color.setHex(modern ? 0xcac6b9 : 0x908787);
+
+    backMat.color.setHex(modern ? 0x978f85 : 0x80716a);
+    backMat.roughness = modern ? 0.072 : 0.105;
+    base.color.setHex(modern ? 0xded7c7 : 0xc5beb0);
+    silicone.color.setHex(modern ? 0x797570 : 0x827e77);
     glass.userData.fields.tag.value = shape === "Tag" ? 1 : 0;
     pin.visible = shape === "Tag" && !free;
     bore.visible = shape === "Tag" && c.fill > 0.01;
-    bore.scale.y = c.fill;
+    bore.scale.y = modern ? c.fill * 1.04 : c.fill;
     bore.position.z = -0.19 + 0.19 * c.fill;
     back.visible = shell.visible = c.fill > 0.001;
     stream.visible = pouring;
@@ -667,12 +828,50 @@ export function createStudio(canvas, queue, E) {
       }
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
+    const u = glass.userData.fields;
+    u.modern.value = modern ? 1 : 0;
+    u.cloudiness.value = milk ? 0.81 : opal ? 0.25 : 0;
+    glass.clearcoat = modern ? 0.48 : 1;
+    glass.clearcoatRoughness = modern ? 0.048 : 0.044;
+    glass.ior = modern ? 1.493 : 1.49;
+    if (modern) {
+      glass.roughness =
+        (milk ? 0.178 : opal ? 0.066 : 0.022) + 0.012 * (1 - s.alpha);
+      glass.iridescence = opal ? 0.26 : 0.001;
+      glass.dispersion = opal ? 0.16 : 0.004;
+      glass.transmission = milk
+        ? 0.39 - 0.18 * d
+        : opal
+          ? 0.86 - 0.22 * d
+          : 0.998 - 0.024 * d;
+      glass.thickness = 0.39 * c.fill;
+      glass.attenuationDistance = milk ? 0.64 : opal ? 0.86 : 1.15 - 0.73 * d;
+      for (const k of ["dyeA", "dyeB", "dyeC"]) {
+        const tone = u[k].value;
+        if (milk) tone.lerp(new T.Color(0xfff6e2), 0.66);
+        else if (!opal) tone.lerp(white, 0.29);
+      }
+    }
+    const split = modern && c.objects.length > 0 && c.fill >= 0.98;
+    const depths = [0, 0, 0],
+      counts = [0, 0, 0];
+    for (const group of contents.children) {
+      if (group.userData.index === undefined) continue;
+      const slot =
+        group.position.z < -0.048 ? 1 : group.position.z > 0.048 ? 3 : 2;
+      depths[slot - 1] += group.position.z;
+      counts[slot - 1]++;
+      group.traverse((m) => m.layers.set(split ? slot : 0));
+    }
+    u.heights.value.fromArray(depths.map((d, i) => d / (counts[i] || 1)));
+    expose(width, split);
     renderer.render(scene, camera);
     if (failure) throw Error(failure);
   }
   function pointer(e) {
     const b = canvas.getBoundingClientRect(),
       ray = new T.Raycaster();
+    ray.layers.enableAll();
     ray.setFromCamera(
       new T.Vector2(
         ((e.clientX - b.left) * 2) / b.width - 1,

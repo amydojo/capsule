@@ -16,7 +16,7 @@ function engine(){
  "use strict";
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
  const KEY="capsule.press.resin.v1",molds=["Tag","Card","Orb","Droplet"],materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
- const newDraft=()=>({title:"Untitled pressing",mold:"Tag",material:"Opal",pigment:colors[1],density:.45,sparkle:.38,bubbles:.38,stir:0,fill:.33,layers:[{end:.33,pigment:colors[1]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
+ const newDraft=()=>({title:"Untitled pressing",mold:"Tag",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
@@ -119,7 +119,7 @@ function engine(){
     let c = {
       ...clone(drafts),
       id: uid(),
-      renderer: "press-004",
+      renderer: "press-006",
       title:
         !drafts.title.trim() || drafts.title === "Untitled pressing"
           ? drafts.material + " " + drafts.mold.toLowerCase()
@@ -297,17 +297,17 @@ function engine(){
       );
     updateFill();
     if (c) {
-      $("serial").textContent = c.id + "  /  " + c.material + " " + c.mold;
+      $("serial").textContent = c.id;
       $("record").textContent = c.title;
       $("exports").hidden = !c.released;
       $("curing").hidden = !!c.released;
-      if (c.released)
-        $("info").textContent =
-          new Date(c.released).toLocaleDateString() +
-          " · Seed " +
-          c.seed +
-          " · " +
-          c.version;
+      $("provenance").hidden = !c.released;
+      if(c.released){
+        $("info").textContent = [c.material+" resin", c.mold, c.objects.length+" inclusion"+(c.objects.length===1?"":"s")].join("   ·   ");
+        $("issued").textContent = new Date(c.released).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+        $("seed").textContent="Seed "+c.seed;
+        $("provenance").title=c.version+" / "+(c.renderer||"legacy");
+      }
     }
     queue();
   }
@@ -342,14 +342,16 @@ function engine(){
     cv.hidden = !!inspector || loading;
     oc.hidden = !inspector;
     $("home").textContent = +zoom.toFixed(1) + "×";
-    if (view === "chamber") {
+    if (view === "chamber") updateClock(c,s);
+  }
+  function updateClock(c,s){
+      last=c.id+"/"+Math.floor(s.f*60);
       const ready = E.phase(c, Date.now()) === "ready";
       $("release").disabled = !ready;
       $("release").textContent = ready ? "Pull up to demold ↑" : "Curing";
       document.querySelector("progress").value = s.f;
       $("info").textContent =
         remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion";
-    }
   }
   function change() {
     persist();
@@ -362,7 +364,7 @@ function engine(){
       return;
     }
     inspect = false;
-    const depth = drafts.fill === 1 ? 0.5 : E.clamp(drafts.fill, 0.08, 0.92);
+    const depth = drafts.fill === 1 ? .88 : E.clamp(drafts.fill, 0.08, 0.92);
     drafts.objects.push({
       kind,
       x: 0,
@@ -431,7 +433,7 @@ function engine(){
       true,
     );
     for (const [key, title, min, max] of [
-      ["depth", "Depth %", 0, 100],
+      ["depth", "Height from base %", 0, 100],
       ["size", "Size %", 35, 180],
       ["rot", "Rotation °", -180, 180],
       ["x", "Across", -66, 66],
@@ -515,12 +517,14 @@ function engine(){
       note.textContent = "Your casts and finished pieces will appear here.";
       fields.append(note);
     }
-    for (const c of casts)
-      button(
-        (c.released ? "Vault" : remaining(c)) + " · " + c.title + " / " + c.id,
-        () => tab(c.released ? "vault" : "chamber", c.id),
-        true,
-      );
+    for (const c of casts){
+      const entry=button("",()=>tab(c.released?"vault":"chamber",c.id),true);
+      entry.classList.add("registry");
+      const title=document.createElement("span"), meta=document.createElement("small");
+      title.textContent=c.title;
+      meta.textContent=(c.released?c.material+" / "+c.mold:remaining(c))+"    ·    "+c.id;
+      entry.append(title,meta)
+    }
   };
   $("image").onclick = () => $("photo").click();
   $("photo").onchange = (e) => {
@@ -871,11 +875,11 @@ function engine(){
   let last = "";
   setInterval(() => {
     if (view === "chamber" && currentCast()) {
-      const s = remaining(currentCast());
-      if (last !== s) {
-        last = s;
-        queue();
-      }
+      const c=currentCast(),s=E.snapshot(c,Date.now());
+      // Keep the countdown at 1 Hz without re-rendering three optical passes
+      // for every second of an overnight cure.
+      if(last!==c.id+"/"+Math.floor(s.f*60))queue();
+      updateClock(c,s);
     }
   }, 1000);
   load();
