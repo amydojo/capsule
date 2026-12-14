@@ -316,7 +316,7 @@ function engine(){
         ? "Vault"
         : "Chamber";
     if(bench&&modes.includes(studyMode))$("mode").textContent=mode
-    $("archive").textContent = bench ? "Vault · " + casts.length : "Workbench";
+    $("archive").textContent = "Vault · " + casts.filter(x=>x.released).length;
     $("lift").hidden = !bench || !inspector || drafts.fill < 1;
     $("lift").textContent = inspect ? "Set down" : "Lift out";
     $("selection").hidden = !bench || selected < 0 || inspect;
@@ -471,6 +471,7 @@ function engine(){
     if(JSON.stringify(drafts).length>1600000){drafts.objects.pop();selected=-1;sync();msg("Cast exceeds portable recipe budget; use smaller source files.");return;}if(!save()){drafts.objects.pop();selected=-1;sync();return;}sync();
   }
   function edit(title) {
+    if(!["Catalogue","Folio"].includes(title))delete sheet.dataset.vault;
     fields.replaceChildren();
     $("caption").textContent = title;
     if (!sheet.open) sheet.showModal();
@@ -599,30 +600,248 @@ function engine(){
     };
     n.focus();
   };
-  $("archive").onclick = () => {
+  // VAULT 018: collection is a separate curatorial layer, never a rewrite of the record.
+  const vaultMetaKey=KEY+".curation.018";
+  let catalogueEpoch=0, portraitDB, vaultFilter="All objects";
+  let vaultMeta=Object.create(null);
+  try {const v=JSON.parse(localStorage.getItem(vaultMetaKey)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))vaultMeta=Object.assign(Object.create(null),v);}catch{}
+  const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  async function vaultKey(c){
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(canonical(c))));
+    return c.id+":"+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+  }
+  function curate(v){
+    if(!v||typeof v!=="object"||Array.isArray(v))throw Error("Invalid curatorial record");
+    if(typeof v.name!=="string"||v.name.length>100||typeof v.note!=="string"||v.note.length>4000||typeof v.favorite!=="boolean"||!Array.isArray(v.collections)||v.collections.length>12||v.collections.some(n=>typeof n!=="string"||!n.trim()||n.length>60))throw Error("Invalid curatorial fields");
+    return {name:v.name,note:v.note,favorite:v.favorite,collections:[...new Set(v.collections)]};
+  }
+  const emptyCurate=()=>({name:"",note:"",favorite:false,collections:[]});
+  function readCurate(k){try{return curate(vaultMeta[k]||emptyCurate())}catch{return emptyCurate()}}
+  function keepCurate(k,v){
+    const next=Object.assign(Object.create(null),vaultMeta,{[k]:curate(v)});
+    try{localStorage.setItem(vaultMetaKey,JSON.stringify(next));vaultMeta=next;return true;}
+    catch{msg("Curatorial changes not saved · storage unavailable");return false;}
+  }
+  function db(){
+    if(!portraitDB)portraitDB=new Promise((resolve,reject)=>{
+      const req=indexedDB.open("capsule-vault-portraits",1);
+      req.onupgradeneeded=()=>req.result.createObjectStore("portraits");
+      req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>{d.close();portraitDB=null};resolve(d)};
+      req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Portrait cache blocked"));
+    }).catch(e=>{portraitDB=null;throw e});
+    return portraitDB;
+  }
+  async function cachePortrait(k,blob){
+    try{
+      const d=await db();
+      return await new Promise((resolve,reject)=>{
+        const t=d.transaction("portraits",blob?"readwrite":"readonly"),store=t.objectStore("portraits"),q=blob?store.put(blob,k):store.get(k);
+        t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);
+      });
+    }catch{return null}
+  }
+  const vaultStyle=document.createElement("style");
+  vaultStyle.textContent=String.raw`
+  #sheet[data-vault]{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:100%;box-sizing:border-box;background:#F4F0E7;color:#111011;border:0;border-radius:0;padding: max(16px,env(safe-area-inset-top)) clamp(22px,6vw,90px) max(26px,env(safe-area-inset-bottom));overflow:auto;box-shadow:none;overscroll-behavior:contain}
+  #sheet[data-vault]::backdrop{background:#111011}
+  #sheet[data-vault]>.line{position:sticky;top:0;background:#F4F0E7;z-index:2;border-bottom:1px solid #DBD4C8;padding:3px 0 10px}
+  #sheet[data-vault] #caption{letter-spacing:.15em;color:#983931;font-size:10px;text-transform:uppercase}
+  #sheet[data-vault] #fields{display:block;padding:0;overflow:visible;max-height:none}
+  #sheet[data-vault] button{font:inherit;background:none;box-shadow:none;border:none;border-radius:0;color:inherit;min-height:44px}
+  #sheet[data-vault] .vault-heading{font:normal clamp(35px,7vw,70px)/1.04 Georgia,serif;letter-spacing:-.05em;margin:34px 0 10px}
+  #sheet[data-vault] .vault-kicker{font:10px/1.5 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#983931;margin:0 0 10px}
+  #sheet[data-vault] .vault-copy{font:14px/1.6 system-ui;color:#63584c;max-width:55ch}
+  #sheet[data-vault] .vault-links{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:18px 0;border-bottom:1px solid #DBD4C8}
+  #sheet[data-vault] .vault-links button{font-size:12px;padding:0 2px;text-align:left}
+  #sheet[data-vault] .vault-links button[aria-pressed=true]{color:#983931;text-decoration:underline;text-underline-offset:6px}
+  #sheet[data-vault] .vault-plates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:34px 20px;align-items:start;max-width:1160px}
+  #sheet[data-vault] .vault-plates.single{grid-template-columns:minmax(0,580px)}
+  #sheet[data-vault] .vault-plate{display:block;text-align:left;width:100%;padding:0;min-width:0}
+  #sheet[data-vault] .vault-photo{display:grid;place-items:center;aspect-ratio:1/1.04;background:#EEE8DD;overflow:hidden;position:relative}
+  #sheet[data-vault] .vault-photo img{width:100%;height:100%;object-fit:contain;display:block}
+  #sheet[data-vault] .vault-photo small{font:10px/1.5 system-ui;color:#76695b;letter-spacing:.07em;text-align:center;padding:12px}
+  #sheet[data-vault] .vault-plate h2{font:normal 24px/1.12 Georgia,serif;letter-spacing:-.03em;margin:12px 0 5px;overflow-wrap:anywhere}
+  #sheet[data-vault] .vault-plate .index{font:10px/1.4 system-ui;color:#983931;letter-spacing:.08em;overflow-wrap:anywhere}
+  #sheet[data-vault] .vault-plate .description{font:12px/1.5 system-ui;color:#655a4f;margin:4px 0}
+  #sheet[data-vault] .vault-empty{min-height:28vh;display:grid;align-content:center;border-top:1px solid #DBD4C8;border-bottom:1px solid #DBD4C8;margin:30px 0}
+  #sheet[data-vault] .vault-section{margin:30px 0;border-top:1px solid #DBD4C8;padding-top:14px}
+  #sheet[data-vault] .vault-section h2{font:normal 23px Georgia,serif;margin:0 0 12px}
+  #sheet[data-vault] .vault-field{display:block;margin:14px 0;font:11px/1.4 system-ui;color:#655a4f}
+  #sheet[data-vault] .vault-field input:not([type=checkbox]),#sheet[data-vault] .vault-field textarea{box-sizing:border-box;display:block;width:100%;max-width:620px;background:transparent;border:0;border-bottom:1px solid #ABAAA6;border-radius:0;color:#111011;font:16px/1.5 system-ui;padding:10px 0;resize:vertical}
+  #sheet[data-vault] .vault-event{padding:12px 0;border-bottom:1px solid #DBD4C8;font:13px/1.5 system-ui;overflow-wrap:anywhere}
+  #sheet[data-vault] .vault-status{font:12px/1.5 system-ui;color:#983931}
+  @media(max-width:480px){#sheet[data-vault] .vault-plates:not(.single){grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}#sheet[data-vault] .vault-plate h2{font-size:19px}}
+  `;
+  document.head.append(vaultStyle);
+  function V(tag,cls,t,parent=fields){const n=document.createElement(tag);if(cls)n.className=cls;if(t!=null)n.textContent=t;parent.append(n);return n}
+  function vbutton(t,fn,parent=fields){const n=V("button","",t,parent);n.type="button";n.onclick=fn;return n}
+  function vaultNotice(t){const n=fields.querySelector(".vault-status")||V("p","vault-status","");n.textContent=t}
+  const portraitUrls=new Set();
+  function clearPortraitUrls(){for(const u of portraitUrls)URL.revokeObjectURL(u);portraitUrls.clear()}
+  function vaultPanel(name){
+    ++catalogueEpoch;clearPortraitUrls();sheet.dataset.vault=name;
+    edit(name);return catalogueEpoch;
+  }
+  sheet.addEventListener("close",()=>{++catalogueEpoch;clearPortraitUrls();delete sheet.dataset.vault;queue()});
+  function portraitImage(plate,blob){
+    const url=URL.createObjectURL(blob);portraitUrls.add(url);
+    const im=document.createElement("img");im.alt="Rendered photograph of the original artifact";im.decoding="async";im.loading="lazy";im.src=url;plate.replaceChildren(im);
+  }
+  async function portraitFor(c,k,plate,epoch){
+    const cacheKey="studio-018-780:"+k;
+    const cached=await cachePortrait(cacheKey);
+    if(epoch!==catalogueEpoch||!sheet.open)return;
+    if(cached instanceof Blob){portraitImage(plate,cached);return}
+    if(!inspector||!c.renderer){plate.textContent="Portrait unavailable";return}
+    const s=c.demoldSnapshot??c.finalState;
+    if(!s){plate.textContent="Historical render unavailable";return}
+    try{
+      let ready=false;
+      for(let j=0;j<24;j++){
+        if(epoch!==catalogueEpoch||!sheet.open||!inspector)return;
+        inspector.update(c,s,{yaw:.24,pitch:-.29,light:0,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:.94});
+        if(inspector.portraitReady(c)){ready=true;break}
+        await new Promise(r=>setTimeout(r,120));
+      }
+      if(!ready){plate.textContent="Source image not ready";return}
+      const thumb=document.createElement("canvas");thumb.width=420;thumb.height=Math.round(420*oc.height/oc.width);
+      thumb.getContext("2d").drawImage(oc,0,0,thumb.width,thumb.height);
+      const blob=await new Promise(r=>thumb.toBlob(r,"image/webp",.86));
+      if(!blob)throw Error("Portrait encoding failed");
+      if(epoch!==catalogueEpoch||!sheet.open)return;
+      portraitImage(plate,blob);await cachePortrait(cacheKey,blob);
+    }catch{if(epoch===catalogueEpoch)plate.textContent="Portrait unavailable";}
+    finally{queue()}
+  }
+  function openObject(c){tab(c.released?"vault":"chamber",c.id)}
+  async function catalogue(){
+    const epoch=vaultPanel("Catalogue");
+    V("p","vault-kicker","CAPSULE / OBJECTS OF AFFECTION");
+    V("h1","vault-heading","Vault");
+    const released=casts.filter(c=>c.released),activeCasts=casts.filter(c=>!c.released);
+    V("p","vault-copy",released.length===1?"One object, preserved.":released.length+" objects, preserved.");
+    const nav=V("div","vault-links",null);
+    vbutton("Workbench",()=>tab("bench"),nav);
+    vbutton("Export collection",()=>exportCollection(),nav);
+    vbutton("Import collection",()=>archiveFile.click(),nav);
+    vbutton("Recover single pressing",()=>$("importRecord").click(),nav);
+    const status=V("p","vault-status","");
+    const filters=V("div","vault-links",null);
+    const grid=V("div","vault-plates",null);
+    const entries=[];
+    try{for(const c of released){const k=await vaultKey(c);if(epoch!==catalogueEpoch)return;entries.push({c,k,m:readCurate(k)})}}
+    catch{status.textContent="Record fingerprint unavailable; no records changed.";return}
+    const choices=["All objects","Favorites",...new Set(entries.flatMap(e=>e.m.collections).map(n=>"Collection: "+n))];
+    if(!choices.includes(vaultFilter))vaultFilter="All objects";
+    for(const name of choices){const n=vbutton(name,()=>{vaultFilter=name;catalogue()},filters);n.setAttribute("aria-pressed",String(name===vaultFilter))}
+    const visible=entries.filter(({m})=>vaultFilter==="All objects"||vaultFilter==="Favorites"&&m.favorite||m.collections.includes(vaultFilter.slice(12)));
+    grid.classList.toggle("single",visible.length===1);
+    if(!visible.length){const e=V("div","vault-empty",null,grid);V("h2","","Nothing preserved here yet.",e);V("p","vault-copy","What you make becomes part of this collection.",e)}
+    const jobs=[];
+    for(const {c,k,m} of visible){
+      const p=vbutton("",()=>openObject(c),grid);p.className="vault-plate";
+      const photo=V("div","vault-photo",null,p);V("small","","Preparing object portrait",photo);
+      V("h2","",m.name||c.title,p);V("div","index",c.id+(m.favorite?"  ·  FAVORITE":""),p);
+      V("p","description",[c.material,c.mold,c.finishParent?"Finished descendant":"Original pressing"].join(" / "),p);
+      jobs.push({c,k,photo});
+    }
+    if(activeCasts.length){const section=V("section","vault-section",null);V("h2","","In the chamber",section);for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),section)}
+    // One inherited WebGL renderer, serial capture; no live renderers in catalogue plates.
+    for(const {c,k,photo} of jobs){if(epoch!==catalogueEpoch||!sheet.open)break;await portraitFor(c,k,photo,epoch)}
+  }
+  async function folio(c){
+    const epoch=vaultPanel("Folio");
+    const k=await vaultKey(c);if(epoch!==catalogueEpoch)return;
+    const m=readCurate(k),plate=V("div","vault-photo",null);plate.style.maxWidth="480px";
+    V("small","","Preparing object portrait",plate);
+    V("h1","vault-heading",m.name||c.title);V("p","vault-kicker",c.id);
+    const nav=V("div","vault-links",null);
+    vbutton("Catalogue",catalogue,nav);vbutton("Examine",()=>openObject(c),nav);
+    const personalSection=V("section","vault-section",null);V("h2","","An object of affection",personalSection);
+    function field(label,value,multi=false){const l=V("label","vault-field",label,personalSection);const n=V(multi?"textarea":"input","",null,l);if(!multi)n.type="text";n.value=value;n.maxLength=multi?4000:100;return n}
+    const name=field("Name",m.name),note=field("Personal note",m.note,true),collections=field("Collections · separated by commas",m.collections.join(", "));collections.maxLength=730;
+    const l=V("label","vault-field"," Favorite ",personalSection),fav=V("input","",null,l);fav.type="checkbox";fav.checked=m.favorite;
+    vbutton("Keep personal details",()=>{
+      try{const v={name:name.value.trim(),note:note.value,favorite:fav.checked,collections:collections.value.split(",").map(x=>x.trim()).filter(Boolean)};if(keepCurate(k,v))vaultNotice("Personal details preserved. Manufacturing record unchanged.");else vaultNotice("Not saved. Storage unavailable.");}
+      catch(e){vaultNotice(e.message)}
+    },personalSection);
+    const p=V("section","vault-section",null);V("h2","","Accession record",p);
+    const item=(n,v)=>{if(v!=null&&v!=="")V("div","vault-event",n+" — "+v,p)};
+    item("Manufacturing title",c.title);item("Vessel",[c.mold,c.profile].filter(Boolean).join(" / "));item("Material",c.material);item("Pigment",c.pigment);
+    if(c.alchemy){const f=formula(c.alchemy);if(f)item("Recorded formulation",names.filter((_,i)=>f[i]>0).join(" + "))}
+    item("Density",c.density);item("Shimmer",c.sparkle);item("Air",c.bubbles);
+    item("Sealed",new Date(c.started).toLocaleString());item("Released",new Date(c.released).toLocaleString());item("Recorded recipe version",c.version);
+    if(c.layers)for(const [i,l] of c.layers.entries())item("Pour "+(i+1),l.pigment+" · "+Math.round(l.end*100)+"% cumulative fill"+(l.pouredAt?" · "+new Date(l.pouredAt).toLocaleString():""));
+    for(const [i,o] of c.objects.entries())item("Inclusion "+(i+1),label(o));
+    if(c.cureRecipe){item("Curing ambient",c.cureRecipe.ambient+"°C");item("Curing depth",c.cureRecipe.depthMm+" mm")}
+    if(c.finishing){item("Finishing",c.finishing.ops.map(o=>o.tool).join(", ")||"No surface strokes recorded");item("Finding",c.finishing.hardware);if(c.finishCreated)item("Variant created",new Date(c.finishCreated).toLocaleString())}
+    if(c.finishParent){const parent=casts.find(x=>x.id===c.finishParent);item("Recorded parent",c.finishParent+(parent?"":" · not in this collection"));if(parent)vbutton("Open parent",()=>folio(parent),p)}
+    for(const child of casts.filter(x=>x.finishParent===c.id))vbutton("Finished descendant · "+child.id,()=>folio(child),p);
+    const actions=V("div","vault-links",null);
+    vbutton("Begin from this recipe",()=>reuseRecipe(c),actions);
+    vbutton("Export original JSON",()=>download(JSON.stringify(c,null,2),c.id+".json","application/json"),actions);
+    await portraitFor(c,k,plate,epoch);
+  }
+  function reuseRecipe(c){
+    if(!confirm("Replace the current unsealed draft with a new independent recipe? The original artifact stays unchanged."))return;
+    const next=newDraft();
+    for(const key of ["mold","profile","customShape","material","pigment","density","sparkle","bubbles","stir","objects","duration","seed","fill","layers","alchemy"])if(c[key]!==undefined)next[key]=clone(c[key]);
+    const now=Date.now(),times=[...(next.layers||[]).map(l=>l.pouredAt),...(next.alchemy?.events||[]).map(e=>e.at)].filter(Number.isFinite);
+    const delta=now-(times.length?Math.max(...times):now);
+    for(const l of next.layers||[])if(Number.isFinite(l.pouredAt))l.pouredAt+=delta;
+    for(const e of next.alchemy?.events||[])if(Number.isFinite(e.at))e.at+=delta;
+    next.title="Study after "+c.title.slice(0,60);
+    if(!save(casts,next)){vaultNotice("Recipe not opened; storage unavailable.");return}
+    drafts=next;inlay=false;active=0;recipe=null;tab("bench");msg("Independent draft opened · Original preserved");
+  }
+  const archiveFile=document.createElement("input");archiveFile.type="file";archiveFile.accept=".json,application/json";archiveFile.hidden=true;document.body.append(archiveFile);
+  const validationOptions=()=>({molds,validShape:MoldAtelier.validShape,getSupply:id=>SupplyLibrary.get(id),parseModel:b=>parseMeshGLB(decode64(b))});
+  async function exportCollection(){
+    try{
+      const records=casts.filter(c=>c.released).map(clone),curation=Object.create(null);
+      for(const c of records){const k=await vaultKey(c);curation[k]=readCurate(k)}
+      download(JSON.stringify({format:"CAPSULE_COLLECTION",version:1,records,curation},null,2),"capsule-collection.json","application/json");
+      vaultNotice("Released collection exported. Active chamber and draft are not included.");
+    }catch(e){vaultNotice("Export failed: "+e.message)}
+  }
+  archiveFile.onchange=async()=>{
+    try{
+      const f=archiveFile.files[0];if(!f)return;
+      if(f.size>120000000)throw Error("Archive too large");
+      const a=JSON.parse(await f.text());
+      if(a?.format!=="CAPSULE_COLLECTION"||a.version!==1||!Array.isArray(a.records)||a.records.length>30||!a.curation||typeof a.curation!=="object"||Array.isArray(a.curation))throw Error("Unsupported archive");
+      const records=new Map(casts.map(c=>[c.id,c])),nextMeta=Object.assign(Object.create(null),vaultMeta),seen=new Set();
+      let added=0,duplicate=0;
+      for(const raw of a.records){
+        const c=validateRecord(raw,validationOptions());
+        if(seen.has(c.id))throw Error("Duplicate identity inside archive");
+        seen.add(c.id);
+        const existing=records.get(c.id);
+        if(existing){if(!existing.released||!equivalent(existing,c))throw Error("Conflicting identity "+c.id);duplicate++;}
+        else{records.set(c.id,c);added++}
+        const k=await vaultKey(c);if(Object.hasOwn(a.curation,k)){const v=curate(a.curation[k]);if(!Object.hasOwn(nextMeta,k))nextMeta[k]=v;}
+      }
+      if(records.size>30)throw Error("Inherited local collection capacity exceeded");
+      const next=[...records.values()];
+      if(!confirm("Import "+added+" new objects and preserve "+duplicate+" existing records? Existing curatorial details take precedence."))return;
+      // Persist metadata first. If the manufacturing commit fails, restore the prior metadata.
+      const previous=localStorage.getItem(vaultMetaKey);
+      localStorage.setItem(vaultMetaKey,JSON.stringify(nextMeta));
+      if(!save(next)){try{if(previous===null)localStorage.removeItem(vaultMetaKey);else localStorage.setItem(vaultMetaKey,previous)}catch{}throw Error("Manufacturing storage unavailable; original records retained")}
+      casts=next;vaultMeta=nextMeta;await catalogue();vaultNotice("Imported "+added+" · "+duplicate+" exact duplicates preserved");
+    }catch(e){vaultNotice("Import rejected: "+e.message)}
+    finally{archiveFile.value=""}
+  };
+  const folioButton=document.createElement("button");folioButton.id="vaultFolio";folioButton.textContent="Accession folio";folioButton.hidden=true;
+  $("exports").before(folioButton);folioButton.onclick=()=>{const c=currentCast();if(c?.released&&!finishActive)folio(c).catch(e=>msg(e.message))};
+  const lightButton=document.createElement("button");lightButton.id="vaultLight";lightButton.textContent="Light";lightButton.hidden=true;$("exports").before(lightButton);
+  lightButton.onclick=()=>{if(viewBusy())return;angle=angle===0?35:angle===35?-35:0;lightButton.textContent=angle===0?"Light":"Light "+angle+"°";queue()};
+  $("archive").onclick=()=>{
     if(study||finishStudy){location.assign(location.pathname);return}
-    if (view !== "bench") {
-      tab("bench");
-      return;
-    }
-    edit("Chamber & Vault");
-    button("Recover pressing JSON", () => $("importRecord").click(), true);
-    if (!casts.length) {
-      let note = document.createElement("p");
-      note.textContent = "Your casts and finished pieces will appear here.";
-      fields.append(note);
-    }
-    for (const c of casts){
-      const entry=button("",()=>tab(c.released?"vault":"chamber",c.id),true);
-      entry.classList.add("registry");
-      const title=document.createElement("span"), meta=document.createElement("small");
-      title.textContent=c.title;
-      meta.textContent=(c.released?new Date(c.released).toLocaleDateString()+" / "+c.mold:remaining(c))+"    ·    "+c.id;
-      const icon=document.createElement("canvas")
-      icon.width=90;icon.height=80
-      drawMoldIcon(icon,c.mold,c.customShape)
-      entry.append(icon,title,meta)
-    }
+    if(viewBusy())return;
+    if(finishActive&&!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Leave uncommitted finishing changes?"))return;
+    if(finishActive){finishActive=false;finishDraft=null;finishTool=null;finishUI();queue()}
+    catalogue().catch(e=>vaultNotice(e.message));
   };
   const SUPPLY_KEY="capsule.press.personal-supplies.v1";
   let personal=[];try{let v=JSON.parse(localStorage.getItem(SUPPLY_KEY)||"[]");if(Array.isArray(v))personal=v.slice(0,12)}catch{}
@@ -819,7 +1038,7 @@ function engine(){
     $("finish").hidden=!released||!finishActive;
     $("finishRack").hidden=!released||!finishActive||!inspector;
     document.body.dataset.activity=released?(finishActive?"finish":"examine"):c?"cure":inspect?"inspect":inlay?"inlay":"mix";
-    if(!released||!finishActive)return;
+    $("vaultFolio").hidden=!released||finishActive||finishStudy; $("vaultLight").hidden=!released||finishActive||finishStudy; if(!released||!finishActive)return;
     for(const b of document.querySelectorAll("[data-finish-tool]")){b.disabled=!inspector||(b.dataset.finishTool==="hardware"&&c.mold!=="Tag");b.setAttribute("aria-pressed",String(b.dataset.finishTool===finishTool));}
     $("finishMetals").hidden=finishTool!=="gild"&&finishTool!=="hardware";
     $("finishFindings").hidden=finishTool!=="hardware";
