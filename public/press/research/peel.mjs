@@ -1,7 +1,7 @@
 // Radial contact coordinates; bounded scalar elastic model, not calibrated PBD/XPBD.
 export class Peel {
  constructor(points,profile=1){this.points=points.map(p=>p.slice());this.n=points.length;this.profile=profile;this.gap=new Float64Array(this.n);this.detached=new Uint8Array(this.n);this.active=-1;this.origin=0;this.pull=0;this.ready=false;this.done=false;this.coverage=0;this.weight=points.map((p,i)=>{const q=points[(i+1)%this.n];return Math.hypot(p[0]-q[0],p[1]-q[1])});}
- nearest(x,y){let best=-1,d=.32;for(let i=0;i<this.n;i++){const p=this.points[i],v=Math.hypot(x-1.08*p[0],y-1.08*p[1]);if(v<d){d=v;best=i}}return best}
+ nearest(x,y){let best=-1,d=.58;for(let i=0;i<this.n;i++){const p=this.points[i],v=Math.hypot(x-1.08*p[0],y-1.08*p[1]);if(v<d){d=v;best=i}}return best}
  begin(x,y){if(this.done)return false;const i=this.nearest(x,y);if(i<0)return false;this.active=i;const p=this.points[i],r=Math.hypot(...p);this.origin=(x*p[0]+y*p[1])/r;this.pull=0;return true}
  move(x,y){if(this.active<0||this.done)return;const p=this.points[this.active],r=Math.hypot(...p);this.pull=Math.max(0,Math.min(.8,(x*p[0]+y*p[1])/r-this.origin));}
  end(){this.active=-1;this.pull=0}
