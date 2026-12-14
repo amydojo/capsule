@@ -1,3 +1,5 @@
+import {MoldAtelier} from "./atelier.js";
+globalThis.MoldAtelier=MoldAtelier;
 import {SupplyLibrary,parseMeshGLB,encode64,decode64} from "./supplies/import.js";
 globalThis.PressSupplies={SupplyLibrary,parseMeshGLB,decode64};
 "use strict";
@@ -17,8 +19,8 @@ function engine(){
 (function studio(){
  "use strict";
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
- const KEY="capsule.press.resin.v1",molds=["Tag","Card","Orb","Droplet"],materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
- const newDraft=()=>({title:"Untitled pressing",mold:"Tag",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
+ const KEY="capsule.press.resin.v1",molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
+ const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
@@ -27,8 +29,8 @@ function engine(){
  function persist(){save()}
  function uid(){return "P-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1679616).toString(36).toUpperCase().padStart(4,"0")}
  function rectPath(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
- function moldPath(m,scale=1){g.beginPath();let x=W/2,y=H/2;g.save();g.translate(x,y);g.scale(scale,scale);
- if(m==="Orb")g.arc(0,0,172,0,Math.PI*2);else if(m==="Droplet"){g.moveTo(0,-205);g.bezierCurveTo(62,-128,181,-27,171,70);g.bezierCurveTo(160,170,83,205,0,205);g.bezierCurveTo(-115,205,-189,139,-171,56);g.bezierCurveTo(-155,-36,-40,-133,0,-205);g.closePath()}else if(m==="Card")rectPath(-160,-210,320,420,29);else rectPath(-146,-192,292,384,65);g.restore()}
+ function moldPath(m,scale=1,custom){g.beginPath();let x=W/2,y=H/2;g.save();g.translate(x,y);g.scale(scale,scale);
+ if(MoldAtelier.names.slice(4).includes(m)){MoldAtelier.contour(m,custom).forEach(([x,y],i)=>i?g.lineTo(x*200,-y*200):g.moveTo(x*200,-y*200));g.closePath()}else if(m==="Orb")g.arc(0,0,172,0,Math.PI*2);else if(m==="Droplet"){g.moveTo(0,-205);g.bezierCurveTo(62,-128,181,-27,171,70);g.bezierCurveTo(160,170,83,205,0,205);g.bezierCurveTo(-115,205,-189,139,-171,56);g.bezierCurveTo(-155,-36,-40,-133,0,-205);g.closePath()}else if(m==="Card")rectPath(-160,-210,320,420,29);else rectPath(-146,-192,292,384,65);g.restore()}
  function radial(x,y,r,stops){let q=g.createRadialGradient(x,y,0,x,y,r);for(let [n,v] of stops)q.addColorStop(n,v);return q}
  function gradient(x,y,x2,y2,stops){let q=g.createLinearGradient(x,y,x2,y2);for(let [n,v] of stops)q.addColorStop(n,v);return q}
  function fill(v){g.fillStyle=v;g.fill()}
@@ -46,10 +48,10 @@ function engine(){
  function drawScene(c,s,{mold=true,edit=false,exporting=false}={}){
  g.clearRect(0,0,W,H);g.fillStyle=radial(W*.5,H*.40,W*.79,[[0,"#e5dfd5"],[.63,"#ccc4b6"],[1,"#a49b8d"]]);g.fillRect(0,0,W,H);
  // An explicit physical tray and recessed mold, not a generic image background.
- g.save();g.translate(0,9);g.shadowColor="#2b231c65";g.shadowBlur=30;g.shadowOffsetY=18;moldPath(c.mold,mold?1.14:1.02);fill(mold?"#6b686b":"#625f65");g.restore();
- if(mold){moldPath(c.mold,1.14);fill(gradient(80,55,430,480,[[0,"#929096"],[.4,"#6d6b72"],[1,"#4b4a51"]]));g.strokeStyle="#aaa8ac";g.lineWidth=2;g.stroke();moldPath(c.mold,1.04);fill("#393a40")}
+ g.save();g.translate(0,9);g.shadowColor="#2b231c65";g.shadowBlur=30;g.shadowOffsetY=18;moldPath(c.mold,mold?1.14:1.02,c.customShape);fill(mold?"#6b686b":"#625f65");g.restore();
+ if(mold){moldPath(c.mold,1.14,c.customShape);fill(gradient(80,55,430,480,[[0,"#929096"],[.4,"#6d6b72"],[1,"#4b4a51"]]));g.strokeStyle="#aaa8ac";g.lineWidth=2;g.stroke();moldPath(c.mold,1.04,c.customShape);fill("#393a40")}
  const f=E.clamp(c.fill??1),liq=E.clamp((c.material==="Clear"?.08:c.material==="Milk"?.72:.39)*(.60+.80*c.density)),alpha=s.alpha,shift=angle/90;
- g.save();moldPath(c.mold);g.clip();
+ g.save();moldPath(c.mold,1,c.customShape);g.clip();
  g.fillStyle=radial(205+shift*36,155,365,[[0,"#f7f5ee"],[.45,"#d7d2c9"],[.77,"#a7a0a0"],[1,"#736e76"]]);g.fillRect(0,0,W,H);
  // Fill height is a reduced-dimensional volume proxy; the surface advances as resin is poured.
  g.save();g.beginPath();g.rect(0,H/2+215-430*f,W,430*f+30);g.clip();
@@ -62,11 +64,11 @@ function engine(){
  if(c.material==="Opal"){g.globalCompositeOperation="screen";g.fillStyle=gradient(100+shift*120,90,420+shift*120,460,[[0,"#ffffff00"],[.35,"#9ff6e44a"],[.53,"#efc6ff6b"],[.71,"#ffefd353"],[1,"#ffffff00"]]);g.fillRect(0,0,W,H);g.globalCompositeOperation="source-over"}
  if(f<.995){let y=H/2+215-430*f;g.beginPath();g.moveTo(70,y);g.quadraticCurveTo(260,y-10,450,y);g.strokeStyle="#fff9";g.lineWidth=5;g.stroke()}
  g.restore();g.restore();
- moldPath(c.mold);g.strokeStyle=gradient(100+shift*60,100,430,475,[[0,"#fffef8f5"],[.24,"#faf5ef99"],[.55,"#807d9988"],[.85,"#fff9"],[1,"#686b80bb"]]);g.lineWidth=5+alpha*1.5;g.stroke();
- g.save();moldPath(c.mold,.99);g.clip();
+ moldPath(c.mold,1,c.customShape);g.strokeStyle=gradient(100+shift*60,100,430,475,[[0,"#fffef8f5"],[.24,"#faf5ef99"],[.55,"#807d9988"],[.85,"#fff9"],[1,"#686b80bb"]]);g.lineWidth=5+alpha*1.5;g.stroke();
+ g.save();moldPath(c.mold,.99,c.customShape);g.clip();
  // Curved perimeter lighting follows the actual vessel silhouette, not a painted slash.
- moldPath(c.mold,.965);g.strokeStyle=gradient(88+shift*25,90,435,470,[[0,"#ffffffc9"],[.24,"#fff9"],[.44,"#ffffff08"],[.76,"#3630414a"],[1,"#fbfbff88"]]);g.lineWidth=13;g.shadowColor="#fff5";g.shadowBlur=7;g.stroke();g.shadowBlur=0;
- moldPath(c.mold,.985);g.strokeStyle=gradient(90,65,410,480,[[0,"#fffffff0"],[.38,"#ffffff3d"],[.65,"#312c3b66"],[1,"#fffffff0"]]);g.lineWidth=2;g.stroke();
+ moldPath(c.mold,.965,c.customShape);g.strokeStyle=gradient(88+shift*25,90,435,470,[[0,"#ffffffc9"],[.24,"#fff9"],[.44,"#ffffff08"],[.76,"#3630414a"],[1,"#fbfbff88"]]);g.lineWidth=13;g.shadowColor="#fff5";g.shadowBlur=7;g.stroke();g.shadowBlur=0;
+ moldPath(c.mold,.985,c.customShape);g.strokeStyle=gradient(90,65,410,480,[[0,"#fffffff0"],[.38,"#ffffff3d"],[.65,"#312c3b66"],[1,"#fffffff0"]]);g.lineWidth=2;g.stroke();
  let reflection=radial(154+shift*48,130,150,[[0,"#ffffff6a"],[.32,"#ffffff25"],[1,"#ffffff00"]]);g.fillStyle=reflection;g.fillRect(0,0,W,H);
  g.restore();
  if(c.mold==="Tag"){ellipse(W/2,102,13,13,mold?"#4a4950":"#a8a098");g.strokeStyle="#fff9";g.lineWidth=2;g.stroke()}
@@ -122,7 +124,7 @@ function engine(){
     let c = {
       ...clone(drafts),
       id: uid(),
-      renderer: "press-007",
+      renderer: "press-008",
       title:
         !drafts.title.trim() || drafts.title === "Untitled pressing"
           ? drafts.material + " " + drafts.mold.toLowerCase()
@@ -295,6 +297,7 @@ function engine(){
       $("selection").textContent =
         label(drafts.objects[selected]) + "   ·   Adjust";
     for (const k of ["material", "mold", "duration"]) $(k).value = drafts[k];
+    $("atelier").textContent=drafts.mold+" · "+(drafts.profile||"Classic");
     document
       .querySelectorAll("[data-dye]")
       .forEach((el) =>
@@ -308,7 +311,7 @@ function engine(){
       $("curing").hidden = !!c.released;
       $("provenance").hidden = !c.released;
       if(c.released){
-        $("info").textContent = [c.material+" resin", c.mold, c.objects.length+" inclusion"+(c.objects.length===1?"":"s")].join("   ·   ");
+        $("info").textContent = [c.material+" resin", c.mold+(c.profile?" / "+c.profile:""), c.objects.length+" inclusion"+(c.objects.length===1?"":"s")].join("   ·   ");
         $("issued").textContent = new Date(c.released).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
         $("seed").textContent="Seed "+c.seed;
         $("provenance").title=c.version+" / "+(c.renderer||"legacy");
@@ -600,6 +603,37 @@ function engine(){
     home();
     sync();
   };
+  const moldKey="capsule.press.molds.v1";
+  let savedMolds=[];try{let v=JSON.parse(localStorage.getItem(moldKey)||"[]");if(Array.isArray(v))savedMolds=v.filter(x=>MoldAtelier.validShape(x.radii)&&typeof x.name==="string").slice(0,8)}catch{}
+  function chooseMold(m,shape){if(animating)return;drafts.mold=m;drafts.customShape=m==="Custom"?[...(shape||drafts.customShape||MoldAtelier.radii("Custom"))]:undefined;inspect=false;home();change()}
+  function drawMoldIcon(cv,m,r){let g=cv.getContext("2d"),w=cv.width,h=cv.height;g.clearRect(0,0,w,h);g.save();g.translate(w/2,h/2);g.scale(1,-1);g.beginPath();
+    if(m==="Tag"||m==="Card"){let a=m==="Card"?20:22;g.roundRect(-27,-34,54,68,a/2)}
+    else if(m==="Orb")g.arc(0,0,30,0,2*Math.PI);
+    else if(m==="Droplet"){g.moveTo(0,34);g.bezierCurveTo(18,12,40,-8,27,-24);g.bezierCurveTo(10,-43,-27,-35,-31,-12);g.bezierCurveTo(-36,5,-13,20,0,34)}
+    else MoldAtelier.contour(m,r).forEach(([x,y],i)=>i?g.lineTo(x*34,y*34):g.moveTo(x*34,y*34));
+    g.closePath();g.fillStyle="#c7c6bd";g.shadowColor="#66574455";g.shadowBlur=5;g.shadowOffsetY=-4;g.fill();g.shadowBlur=0;g.strokeStyle="#fff9";g.lineWidth=2;g.stroke();if(m==="Tag"){g.beginPath();g.arc(0,24,3,0,2*Math.PI);g.fillStyle="#756d63";g.fill()}g.restore()}
+  function openAtelier(){if(view!=="bench"||animating)return;edit("Mold atelier");
+    const note=document.createElement("p");note.textContent="Choose a vessel, or shape your own. Clear resin follows the same contour from pour to finished object.";fields.append(note);
+    const grid=document.createElement("div");grid.className="mold-grid";for(const name of MoldAtelier.names.filter(n=>n!=="Custom")){let b=document.createElement("button"),cv=document.createElement("canvas"),label=document.createElement("span");cv.width=90;cv.height=80;drawMoldIcon(cv,name);label.textContent=name;b.append(cv,label);b.setAttribute("aria-pressed",String(drafts.mold===name));b.onclick=()=>{chooseMold(name);openAtelier()};grid.append(b)}fields.append(grid);
+    const title=document.createElement("small");title.className="supply-heading";title.textContent="Body profile";fields.append(title);const prof=document.createElement("div");prof.className="mold-profiles";for(const name of Object.keys(MoldAtelier.profiles)){let b=document.createElement("button"),bar=document.createElement("i");bar.style.height=(8*MoldAtelier.profiles[name])+"px";b.append(bar,document.createTextNode(name));b.setAttribute("aria-pressed",String((drafts.profile||"Classic")===name));b.onclick=()=>{drafts.profile=name;change();openAtelier()};prof.append(b)}fields.append(prof);
+    button("Shape your own ＋",()=>openSculpt(),true);
+    if(savedMolds.length){let label=document.createElement("small");label.className="supply-heading";label.textContent="Your saved molds";fields.append(label);for(const m of savedMolds)button(m.name,()=>{chooseMold("Custom",m.radii);openAtelier()},true)}
+    button("Use this mold",()=>sheet.close(),true).classList.add("atelier-commit")
+  }
+  function openSculpt(){edit("Sculpt a silhouette");let r=[...(drafts.mold==="Custom"&&MoldAtelier.validShape(drafts.customShape)?drafts.customShape:MoldAtelier.radii("Pebble"))],idx=0,drag=null;let note=document.createElement("p");note.textContent="Pull the perimeter points in or out. Create a soft asymmetry, a deep notch or an organic vessel.";fields.append(note);
+    let cv=document.createElement("canvas");cv.className="sculpt-canvas";cv.width=cv.height=320;cv.tabIndex=0;cv.setAttribute("aria-label","Shape editor. Arrow left and right select point; arrow up and down change radius.");fields.append(cv);const g=cv.getContext("2d");
+    function draw(){g.clearRect(0,0,320,320);g.fillStyle="#e5ded2";g.fillRect(0,0,320,320);g.save();g.translate(160,160);g.scale(1,-1);g.strokeStyle="#bdb4a6";g.setLineDash([2,5]);for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.moveTo(0,0);g.lineTo(132*Math.cos(a),132*Math.sin(a));g.stroke()}g.setLineDash([]);g.beginPath();MoldAtelier.contour("Custom",r).forEach(([x,y],i)=>i?g.lineTo(x*126,y*126):g.moveTo(x*126,y*126));g.closePath();let gr=g.createRadialGradient(-35,45,10,0,0,150);gr.addColorStop(0,"#fff9");gr.addColorStop(1,"#9eaaa6");g.fillStyle=gr;g.fill();g.strokeStyle="#faf7ed";g.lineWidth=3;g.stroke();for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.arc(r[i]*126*Math.cos(a),r[i]*126*Math.sin(a),i===idx?7:4,0,2*Math.PI);g.fillStyle=i===idx?"#983931":"#6c645a";g.fill()}g.restore()}
+    function pointer(e){let b=cv.getBoundingClientRect();return [(e.clientX-b.left)*320/b.width-160,160-(e.clientY-b.top)*320/b.height]}
+    cv.onpointerdown=e=>{let [x,y]=pointer(e);idx=(Math.round(Math.atan2(y,x)*8/Math.PI)+16)%16;drag=e.pointerId;cv.setPointerCapture(e.pointerId);cv.onpointermove(e)};
+    cv.onpointermove=e=>{if(drag!==e.pointerId)return;let [x,y]=pointer(e),a=idx*Math.PI/8;r[idx]=E.clamp((x*Math.cos(a)+y*Math.sin(a))/126,.35,1.05);draw()};cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=()=>drag=null;
+    cv.onkeydown=e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();if(e.key==="ArrowLeft")idx=(idx+15)%16;else if(e.key==="ArrowRight")idx=(idx+1)%16;else r[idx]=E.clamp(r[idx]+(e.key==="ArrowUp"?.035:-.035),.35,1.05);draw()};draw();
+    const row=document.createElement("div");row.className="mold-profiles";for(const n of ["Pebble","Heart","Petal"]){let b=document.createElement("button");b.textContent=n;b.onclick=()=>{r=MoldAtelier.radii(n);draw()};row.append(b)}fields.append(row);
+    const name=document.createElement("input");name.type="text";name.maxLength=40;name.placeholder="Name this mold (optional)";fields.append(name);
+    button("Use silhouette",()=>{chooseMold("Custom",r);sheet.close()},true).classList.add("atelier-commit");
+    button("Save to mold collection",()=>{let next=[{name:name.value.trim()||"Silhouette "+(savedMolds.length+1),radii:[...r]},...savedMolds].slice(0,8);try{localStorage.setItem(moldKey,JSON.stringify(next));savedMolds=next;chooseMold("Custom",r);sheet.close();msg("Mold saved")}catch{msg("Mold storage unavailable")}},true);
+    button("Back",openAtelier,true)
+  }
+  $("atelier").onclick=openAtelier;
   $("home").onclick = home;
   for (const k of ["mold", "material", "duration"])
     $(k).onchange = (e) => {
