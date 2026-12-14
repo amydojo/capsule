@@ -426,7 +426,8 @@ function engine(){
     cv.hidden = !!inspector || loading;
     oc.hidden = !inspector;
     $("home").textContent = +zoom.toFixed(1) + "×";
-    if(view!=="chamber")$("home").hidden=false;
+    $("home").setAttribute("aria-label","Magnification "+(+zoom.toFixed(1))+"×. Tap to change");
+    if(view!=="chamber"){$("home").hidden=false;$("recenter").hidden=false;}
     if (view === "chamber") updateClock(c,s);
   }
   function updateClock(c,s){
@@ -434,7 +435,7 @@ function engine(){
       const ready = eligible(c);
       if(ready&&!peelMode){peelMode=true;touches.clear();gesture=null;zoom=.86;yaw=.12;pitch=-.38;queue()}
       $("studies").hidden=!study
-      $("home").hidden=ready;
+      $("home").hidden=ready;$("recenter").hidden=ready;
       if(study){$("cue").textContent=inspector?cue:"Preparing specimen"}
 
       $("release").disabled = !ready;
@@ -728,7 +729,10 @@ function engine(){
   $("atelier").onclick=openAtelier;
   // 016H: reset on primary pointer-down, not the compatibility click that
   // mobile browsers can suppress immediately after canvas manipulation.
-  toolButton($("home"),()=>{if(paint||finishStroke||peelPointer!==null)return;home();});
+  function viewBusy(){return !!(paint||finishStroke||peelPointer!==null||gesture||flow);}
+  function nextMagnification(value){return [1,1.5,2].find(n=>n>value+.05)??1;}
+  toolButton($("home"),()=>{if(viewBusy())return;zoom=nextMagnification(zoom);queue();});
+  toolButton($("recenter"),()=>{if(viewBusy())return;yaw=.24;pitch=-.29;angle=0;queue();});
 
   for (const k of ["mold", "material", "duration"])
     $(k).onchange = (e) => {
@@ -867,7 +871,8 @@ function engine(){
     $("tray").hidden=!graphite&&!inlay
     $("pigments").hidden=!graphite&&inlay
     $("inlay").setAttribute("aria-pressed",inlay)
-    $("inlay").lastChild.nodeValue=inlay?"Dyes":"Inlay"
+    $("inlay").querySelector(".instrument-name").textContent=inlay?"Dyes":"Inlay";
+    $("inlay").setAttribute("aria-label",inlay?"Return to dyes":"Inlay");
     $("wand").dataset.tool=instrument()||""
     for(const id of instruments)$(id).setAttribute("aria-pressed",id===instrument())
     if(!paint)$("wand").hidden=true

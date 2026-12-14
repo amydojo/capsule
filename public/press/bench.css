@@ -763,3 +763,33 @@ body[data-activity=finish] #kept>.line:last-child{display:none}
 body[data-activity=finish] #exports #remove{display:none}
 @media(max-height:720px){body[data-layout=rail] header{height:44px}body[data-layout=rail] #bench .foot{height:77px}#finishRack button{min-height:44px;gap:1px}#finishRack i{height:18px}#finishRack button{flex-basis:48px}#finish button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#finishRack button,#finishRack i,body[data-layout=rail] #rack button{transition:none}}
+
+/* 017 OPEN FRAME: the tools share the specimen's material field. */
+body[data-layout=rail] main{--rail:58px}
+body[data-layout=rail] #stage{box-shadow:none;border-radius:16px}
+body[data-layout=rail] #stage:has(#rack:not([hidden])),body[data-layout=rail] #stage:has(#finishRack:not([hidden])){padding-right:3px}
+body[data-layout=rail] :is(#rack,#finishRack){background:transparent;border:0;border-radius:0;box-shadow:none;padding:4px 0;gap:clamp(2px,1.1svh,10px);align-items:center;justify-content:center}
+body[data-layout=rail] :is(#rack,#finishRack) button{background:transparent;box-shadow:none;border:0;border-radius:0;position:relative;width:54px;min-width:44px;min-height:44px;flex:0 1 58px;padding:0;gap:3px;color:#514b43;font-size:11px;transition:none}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true]{background:transparent;box-shadow:none;color:#983931}
+body[data-layout=rail] :is(#rack,#finishRack) button:active{opacity:.78}
+body[data-layout=rail] :is(#rack,#finishRack) .instrument-name{font:10px/1.15 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.005em;min-height:11px;opacity:0;transition:opacity .16s;white-space:nowrap}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true] .instrument-name,body[data-layout=rail] :is(#rack,#finishRack) button:focus-visible .instrument-name,body[data-layout=rail] #rack #inlay .instrument-name{opacity:1}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true]:after{width:4px;height:4px;top:50%;right:5px;transform:translateY(-7px);background:#983931}
+body[data-layout=rail] :is(#rack,#finishRack) button i{transform:rotate(17deg);filter:drop-shadow(1px 2px 1px #30241d2e);transition:transform .2s}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true] i{transform:translate(-3px,-2px) rotate(12deg)}
+body[data-layout=rail] #rack #inlay i{transform:rotate(45deg);filter:none;border-color:#655b50;background:none}
+body[data-layout=rail] #rack #inlay[aria-pressed=true] i{transform:translate(-3px,-2px) rotate(45deg)}
+body[data-layout=rail] #rack #needle i{width:3px;height:31px}
+body[data-layout=rail] #rack #rod i{width:6px;height:30px}
+body[data-layout=rail] #rack #paddle i{width:5px;height:28px}
+body[data-layout=rail] #finishRack [data-finish-tool=hardware] i{transform:rotate(-18deg)}
+body[data-layout=rail] #finishRack [data-finish-tool=hardware][aria-pressed=true] i{transform:translate(-3px,-2px) rotate(-26deg)}
+#stage #home,#stage #recenter{position:absolute;top:9px;z-index:4;width:48px;min-width:44px;max-width:48px;height:44px;min-height:44px;padding:0;border-radius:50%;background:transparent;color:#514a42;text-align:center;touch-action:manipulation;display:grid;place-items:center;box-shadow:none}
+#stage #home{left:6px;right:auto;font-variant-numeric:tabular-nums;font-size:12px}
+#stage #recenter{left:54px;right:auto}
+#stage #home:active,#stage #recenter:active{color:#983931;background:#f4f0e755}
+#stage #recenter svg{display:block}
+body[data-layout=rail] #lift{background:transparent;box-shadow:none;color:#514a42;border-radius:0}
+body[data-layout=rail] #stage:has(#rack:not([hidden])) #lift{right:65px}
+@media(max-height:740px){body[data-layout=rail] :is(#rack,#finishRack){gap:0;padding:0}body[data-layout=rail] :is(#rack,#finishRack) button{flex-basis:48px}body[data-layout=rail] :is(#rack,#finishRack) button i{scale:.85}}
+@media(prefers-reduced-motion:reduce){body[data-layout=rail] :is(#rack,#finishRack) .instrument-name,body[data-layout=rail] :is(#rack,#finishRack) button i{transition:none}}

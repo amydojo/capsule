@@ -22,15 +22,15 @@
           ><canvas id="object3d" hidden aria-label="Resin specimen"></canvas>
         </div>
         <aside id="finishRack" aria-label="Finishing instruments" hidden>
-          <button data-finish-tool="buff" aria-pressed="false"><i></i>Buff</button>
-          <button data-finish-tool="abrade" aria-pressed="false"><i></i>Abrade</button>
-          <button data-finish-tool="gild" aria-pressed="false"><i></i>Gild</button>
-          <button data-finish-tool="engrave" aria-pressed="false"><i></i>Etch</button>
-          <button data-finish-tool="stamp" aria-pressed="false"><i></i>Stamp</button>
-          <button data-finish-tool="hardware" aria-pressed="false"><i></i>Findings</button>
+          <button data-finish-tool="buff" aria-label="Buff" title="Buff" aria-pressed="false"><i></i><span class="instrument-name">Buff</span></button>
+          <button data-finish-tool="abrade" aria-label="Abrade" title="Abrade" aria-pressed="false"><i></i><span class="instrument-name">Abrade</span></button>
+          <button data-finish-tool="gild" aria-label="Gild" title="Gild" aria-pressed="false"><i></i><span class="instrument-name">Gild</span></button>
+          <button data-finish-tool="engrave" aria-label="Etch" title="Etch" aria-pressed="false"><i></i><span class="instrument-name">Etch</span></button>
+          <button data-finish-tool="stamp" aria-label="Stamp" title="Stamp" aria-pressed="false"><i></i><span class="instrument-name">Stamp</span></button>
+          <button data-finish-tool="hardware" aria-label="Findings" title="Findings" aria-pressed="false"><i></i><span class="instrument-name">Findings</span></button>
         </aside>
         <div id="finishCursor" hidden aria-hidden="true"></div>
-        <div id="wand" hidden aria-hidden="true"><div></div></div><button id="home" aria-label="Reset angle and magnification">1×</button>
+        <div id="wand" hidden aria-hidden="true"><div></div></div><button id="home" aria-label="Magnification 1×. Tap to change" title="Change magnification">1×</button><button id="recenter" aria-label="Recenter specimen angle" title="Recenter view"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 9v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
         <button id="lift">Lift out</button>
         <output id="status" role="status">Preparing the studio…</output>
         <button id="selection" hidden></button>
@@ -61,10 +61,10 @@
 
           </div>
           <div id="rack">
-            <button id="needle"><i></i>Needle</button>
-            <button id="rod"><i></i>Rod</button>
-            <button id="paddle"><i></i>Paddle</button>
-            <button id="inlay"><i></i>Inlay</button>
+            <button id="needle" aria-label="Needle" title="Needle"><i></i><span class="instrument-name">Needle</span></button>
+            <button id="rod" aria-label="Rod" title="Rod"><i></i><span class="instrument-name">Rod</span></button>
+            <button id="paddle" aria-label="Paddle" title="Paddle"><i></i><span class="instrument-name">Paddle</span></button>
+            <button id="inlay" aria-label="Inlay" title="Inlay"><i></i><span class="instrument-name">Inlay</span></button>
           </div>
           <div id="tray">
             <button data-kind="remy">
