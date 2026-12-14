@@ -1,14 +1,15 @@
 import {chromium} from "playwright";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
+import {existsSync} from "node:fs";
 const out="/tmp/vault-020",origin="http://127.0.0.1:4173/press/";
 await mkdir(out,{recursive:true});
-const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--no-sandbox"]});
+const browser=await chromium.launch({headless:true,executablePath:existsSync("/usr/bin/google-chrome")?"/usr/bin/google-chrome":undefined,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--no-sandbox"]});
 const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true});
 const p=await context.newPage(),errors=[],report=[];
 p.on("pageerror",e=>errors.push(e.message));
 p.on("dialog",d=>d.type()==="prompt"?d.accept("Evening cabinet"):d.accept());
-const shot=async name=>{await p.screenshot({path:out+"/"+name+".png",fullPage:false});report.push(name)};
+const shot=async name=>{await p.waitForFunction(()=>[...document.querySelectorAll("#exhibition .vault-photo img")].every(x=>x.complete&&x.naturalWidth>0));await p.screenshot({path:out+"/"+name+".png",fullPage:false});report.push(name)};
 const ready=async(sel=".cabinet-object .vault-photo img")=>p.locator(sel).first().waitFor({timeout:90000});
 const btn=(name)=>p.getByRole("button",{name,exact:true});
 const positions=()=>p.locator(".cabinet-object").evaluateAll(ns=>ns.map(n=>n.getAttribute("style")));
