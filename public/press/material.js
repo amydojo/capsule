@@ -1133,3 +1133,22 @@ export function createStudio(canvas, queue, E) {
   }
   return { update, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
 }
+
+// Project the original mold at both shoulders. Shadows and transmitted
+// light extend beyond this footprint and must not intercept a touch.
+export function portraitPath(c,opt){
+  const path=new Path2D(), pts=outline(c.mold,c.customShape);
+  const rot=new T.Euler(opt.pitch,opt.yaw,-.065,"YXZ");
+  const thickness=MoldAtelier.profiles[c.profile]||1;
+  const project=([x,y],z)=>{
+    const p=new T.Vector3(x,y,z*thickness).applyEuler(rot);
+    const f=64*opt.scale/((4.78-p.z)*Math.tan(16*Math.PI/180));
+    return [64+p.x*f*540/520,64-p.y*f]
+  };
+  for(let layer=0;layer<=8;layer++){
+    const z=-.14+layer*.035;
+    pts.forEach((p,i)=>path[i?"lineTo":"moveTo"](...project(p,z)));
+    path.closePath()
+  }
+  return path
+}
