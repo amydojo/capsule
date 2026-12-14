@@ -34,8 +34,11 @@ function engine(){
  const journal=KEY+".vault-import.021";
  function restoreImport(){
    const raw=localStorage.getItem(journal);if(!raw)return;
-   const {meta,display,keys}=JSON.parse(raw);
-   if(keys?.length){
+   const {meta,display,keys,transaction}=JSON.parse(raw);
+   if(transaction&&JSON.parse(localStorage.getItem(KEY)||"{}").vaultTransaction===transaction){
+     localStorage.removeItem(journal);return
+   }
+   if(!transaction&&keys?.length){
      const current=JSON.parse(localStorage.getItem(KEY)||"{}");
      if(keys.every(id=>current.casts?.some(c=>c.id===id))){localStorage.removeItem(journal);return}
    }
@@ -180,7 +183,7 @@ function engine(){
     const impulse=peel?.impulse(performance.now())??{grip:-Math.PI/2,drive:.5,ms:980},record=completeRelease(c,Date.now());if(!record)return;
     const next=casts.map(x=>x.id===c.id?record:x);
     if(!save(next))return;
-    casts=next;tab("vault",c.id)
+    casts=next;tab("vault",c.id);primePortrait(record)
     flight=impulse
     demold=reduced?0:performance.now()+flight.ms
     if(mode==="gesture"){snap(flight.drive);navigator.vibrate?.(10)}
@@ -662,7 +665,10 @@ function engine(){
   const independent=directions.includes(requestedDirection);
   let direction=independent?requestedDirection:"C",encounterPhoto=null,soloIndex=0,soloPose=0,soloMacro=false,arranging=false,cabinetDark=true,arrangeKey=null;
   const legacyDisplayKey=KEY+".exhibition.019",displayKey=independent?legacyDisplayKey:KEY+".exhibition.021";
-  const darkDefault=["luminance","gravity"].includes(new URLSearchParams(location.search).get("study"));let exhibitions={active:"Private collection",layouts:{"Private collection":{dark:darkDefault,positions:{}}}},returnScroll=0,encounterEntries=[],encounterIndex=0,encounterOrigin=null,encounterFromLive=false;
+  const lab=new URLSearchParams(location.search),optical=lab.get("optics");
+  const treatment=["spectral","atelier","crystal"].includes(optical)?optical:"atelier";
+  const rigFor=env=>independent||lab.has("study")?null:env==="conservation"?"spectral":treatment==="spectral"?"atelier":treatment;
+  const darkDefault=treatment==="spectral"||["luminance","gravity"].includes(new URLSearchParams(location.search).get("study"));let exhibitions={active:"Private collection",layouts:{"Private collection":{dark:darkDefault,positions:{}}}},returnScroll=0,encounterEntries=[],encounterIndex=0,encounterOrigin=null,encounterFromLive=false;
   function checkedExhibitions(raw,allowed=null){
     if(!raw||typeof raw!=="object"||Array.isArray(raw)||!raw.layouts||typeof raw.layouts!=="object"||Array.isArray(raw.layouts))throw Error("Invalid exhibitions");
     const layouts=Object.create(null),names=Object.keys(raw.layouts);if(!names.length||names.length>20)throw Error("Exhibition limit exceeded");
@@ -693,7 +699,7 @@ function engine(){
   function vaultIsOpen(){return !exhibition.hidden}
   function closeExhibition(){
     if(!vaultIsOpen())return;
-    ++catalogueEpoch;clearPortraitUrls();exhibition.hidden=true;museumMain.inert=false;document.body.classList.remove("exhibiting");sheet.append(fields);queue();
+    liveOwner=null;++catalogueEpoch;clearPortraitUrls();exhibition.hidden=true;museumMain.inert=false;document.body.classList.remove("exhibiting");sheet.append(fields);queue();
   }
   const vaultStyle=document.createElement("style");
   vaultStyle.textContent=`
@@ -785,7 +791,7 @@ function engine(){
   const portraitUrls=new Set();
   function clearPortraitUrls(){for(const u of portraitUrls)URL.revokeObjectURL(u);portraitUrls.clear()}
   function vaultPanel(name){
-    ++catalogueEpoch;clearPortraitUrls();
+    liveOwner=null;++catalogueEpoch;clearPortraitUrls();
     if(sheet.open)sheet.close();
     exhibition.dataset.vault=name;exhibition.dataset.direction=direction;exhibition.dataset.dark=String((name==="Catalogue"||name==="Encounter")&&direction==="C"&&cabinetDark);
     museumBack.textContent=name==="Folio"||name==="Encounter"?"‹ Collection":"‹ Studio";
@@ -814,13 +820,48 @@ function engine(){
     g.putImageData(d,0,0);return canvas;
   }
   const poses=[{yaw:.24,pitch:-.29,light:0},{yaw:-.48,pitch:-.18,light:28},{yaw:.68,pitch:-.37,light:-24}];
-  function shot(env="porcelain",pose=0,macro=false){return {...poses[pose%poses.length],env,scale:macro?1.35:.94}}
-  const studyPortraits=vaultStudy&&!independent?fetch("./specimens-021.json").then(r=>r.json()).catch(()=>({})):null;
+  function shot(env="porcelain",pose=0,macro=false){const rig=rigFor(env);return {...poses[pose%poses.length],...(rig?{rig,light:rig==="spectral"?-18:rig==="crystal"?21:8}:{}),env,scale:macro?1.35:.94}}
+  const studyPacks=new Map();
+  function studyPortraits(rig){
+    const path=rig?"./"+rig+"-022.json":"./specimens-021.json";
+    if(!studyPacks.has(path))studyPacks.set(path,fetch(path).then(r=>r.json()).catch(()=>({})));
+    return studyPacks.get(path)
+  }
+  let liveOwner=null;
+  function portraitKey(opt,k){return (opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+  }
+  // During idle time use the workshop renderer synchronously, restoring its
+  // original view before yielding. Opening the collection cancels this job.
+  function primePortrait(record){
+    if(study||finishStudy||vaultStudy||independent)return;
+    const ticket=catalogueEpoch;
+    const safe=()=>ticket===catalogueEpoch&&!liveOwner&&!vaultIsOpen()&&inspector&&view==="vault"&&currentCast()===record&&!gesture&&!finishActive&&!releaseBusy;
+    setTimeout(async()=>{
+      if(!safe())return;
+      try{
+        const k=await vaultKey(record);
+        const slot=casts.filter(c=>c.released).indexOf(record);
+        const opt=shot(cabinetDark?"conservation":"porcelain",[0,1,2,0,1][slot%5]);
+        const key=portraitKey(opt,k);
+        if(await cachePortrait(key)||!safe())return;
+        const idle=window.requestIdleCallback||((fn)=>setTimeout(fn,80));
+        idle(async()=>{
+          if(!safe()||!inspector.portraitReady(record))return;
+          const canvas=document.createElement("canvas");
+          try{
+            inspector.update(record,record.finalState,{...opt,portrait:442,exhibition:opt.env,free:true,finishing:record.finishing??null,pouring:false,moving:false,stir:0,lifting:0});
+            canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0);
+          }catch{return}finally{render()}
+          matte(canvas).toBlob(blob=>{if(blob)cachePortrait(key,blob)},"image/webp",.92)
+        })
+      }catch{/* A cache miss is retried when the collection opens. */}
+    },1550)
+  }
   async function portraitFor(c,k,plate,epoch,opt=shot()){
-    const cacheKey="exhibition-021-v2:"+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+    const cacheKey=portraitKey(opt,k);
     let cached=await cachePortrait(cacheKey);
-    if(!cached&&studyPortraits){
-      const uri=(await studyPortraits)[cacheKey];
+    if(!cached&&vaultStudy&&!independent&&!lab.has("uncached")){
+      const uri=(await studyPortraits(opt.rig))[cacheKey];
       if(uri){cached=await (await fetch(uri)).blob();void cachePortrait(cacheKey,cached)}
     }
     if(epoch!==catalogueEpoch||!vaultIsOpen())return;
@@ -833,7 +874,9 @@ function engine(){
       let ready=false;
       for(let j=0;j<24;j++){
         if(epoch!==catalogueEpoch||!vaultIsOpen()||!inspector)return;
-        inspector.update(c,s,{portrait:opt.scale>1?780:442,yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale});
+        while(liveOwner&&epoch===catalogueEpoch)await new Promise(r=>setTimeout(r,60));
+        if(epoch!==catalogueEpoch||!vaultIsOpen())return;
+        inspector.update(c,s,{rig:opt.rig,portrait:opt.scale>1?780:442,yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale});
         if(inspector.portraitReady(c)){ready=true;break}
         await new Promise(r=>setTimeout(r,120));
       }
@@ -927,6 +970,16 @@ function engine(){
     const layout=exhibitions.layouts[exhibitions.active],env=cabinetDark?"conservation":"porcelain";
     const field=V("div","composition"),dock=V("div","dock");
     const labelOf=e=>e.m.name||e.c.title;
+    const rig=rigFor(env);
+    if(rig){
+      const ground=rig==="spectral"?"#18232e":rig==="crystal"?"#d6e0e2":"#eadbc7";
+      V("style","",`
+        #exhibition[data-vault=Catalogue]{--paper:${ground}!important;background:radial-gradient(ellipse at 22% 15%,${rig==="spectral"?"#42668265":"#fffdf665"},transparent 66%),linear-gradient(135deg,transparent 41%,#190f0b17),var(--paper);background-attachment:fixed}
+        #exhibition:has(.composition) :is(.museum-header,.dock){background:transparent}
+        #exhibition:has(.composition) .dock:has(.index),#exhibition:has(.composition.edit) .dock{background:var(--paper)}
+        #exhibition .flight canvas{position:absolute;inset:0}
+      `)
+    }
     let editing=false,selected,focus=null,live=false,priority=null,history=[],draft=clone(layout),jobs=[],nodes=[],points=new Map(),gesture;
     const pattern=gravity?[[39,38,87,-8],[76,79,50,12],[25,104,53,-10],[61,142,73,8],[19,166,42,-10]]:
       aff?[[38,46,77,0],[76,28,44,-6],[67,87,61,5],[23,121,45,0],[64,151,76,-5]]:
@@ -938,6 +991,29 @@ function engine(){
     function height(){
       field.style.height=Math.max(innerHeight-(editing?176:120),...nodes.filter(n=>!n.b.hidden).map(n=>(n.pos.y+n.pos.w*.43)*field.clientWidth/100))+"px";
     }
+    const masks=new WeakMap();
+    function pick(e){
+      for(const el of document.elementsFromPoint(e.clientX,e.clientY)){
+        const n=nodes.find(o=>o.b===el);
+        if(!n||n.b.hidden)continue;
+        const img=n.photo.querySelector("img");
+        if(!img?.naturalWidth)continue;
+        let data=masks.get(img);
+        if(!data){
+          const cv=document.createElement("canvas");cv.width=cv.height=128;
+          const ctx=cv.getContext("2d");ctx.drawImage(img,0,0,128,128);
+          data=ctx.getImageData(0,0,128,128).data;masks.set(img,data)
+        }
+        const rect=n.photo.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2;
+        const angle=n.pos.r*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle);
+        const u=Math.floor(64+128*(cs*dx+sn*dy)/n.photo.offsetWidth),v=Math.floor(64+128*(cs*dy-sn*dx)/n.photo.offsetHeight);
+        if(u>=0&&u<128&&v>=0&&v<128&&data[(128*v+u)*4+3]>125)return n
+      }
+    }
+    field.onclick=e=>{
+      if(editing||!e.detail)return;
+      const target=pick(e);if(target)lift(target)
+    };
     function render(){
       points.clear();gesture=null;field.replaceChildren();nodes=[];jobs=[];
       field.classList.toggle("edit",editing);
@@ -946,13 +1022,13 @@ function engine(){
         const i=entries.indexOf(e),[a,h,w,r]=pattern[i%5],v=draft.positions[e.k];
         const pos=v?.field?{...v}:v?{field:true,x:v.x,y:Math.floor(i/2)*72+v.y*.72,w:v.w,r:0,pose:v.pose}:
           {field:true,x:entries.length===1?50:Math.floor(i/5)%2?100-a:a,y:entries.length===1?76:h+Math.floor(i/5)*182,w:entries.length===1?96:w,r:entries.length===1?0:r,pose:[0,1,2,0,1][i%5]};
-        const b=vbutton("",()=>editing?select(n):lift(n),field);b.className="relic";b.setAttribute("aria-label",labelOf(e));
+        const b=vbutton("",event=>{if(!event.detail)editing?select(n):lift(n)},field);b.className="relic";b.setAttribute("aria-label",labelOf(e));
         const photo=V("div","vault-photo",null,b);V("small","",labelOf(e),photo);
         const n={...e,b,photo,pos,opt:shot(env,pos.pose)};
         if(lum)n.opt.light+=24;
         nodes.push(n);place(n);jobs.push(n);
         b.hidden=!!draft.members&&!draft.members.includes(n.k);
-        b.onpointerdown=ev=>start(ev,n);b.onpointermove=move;b.onpointercancel=cancel;b.onpointerup=end;
+        b.onpointerdown=ev=>{if(editing){const target=gesture?.n||pick(ev);if(target)start(ev,target)}};b.onpointermove=move;b.onpointercancel=cancel;b.onpointerup=end;
       }
       if(!nodes.length)V("h2","object-name","Room for something meaningful.",field);
       height();controls();
@@ -1011,26 +1087,66 @@ function engine(){
     }
     function end(e){if(!points.delete(e.pointerId))return;if(points.size){gesture.base=vector();gesture.p={...gesture.n.pos}}else gesture=null}
     function cancel(){if(gesture){draft=history.pop();render()}}
+    // Exact critically damped solution per axis. New targets inherit both
+    // velocity and position, even if a return is picked up again mid-flight.
+    function spring(plate,n,origin){
+      const state=origin||{q:home(n),v:[0,0,0]};
+      let target=state.q.slice(),last=performance.now(),id=0,rate=20;
+      function paint(){
+        const [tx,ty,z]=state.q;
+        plate.style.transform=`translate3d(${tx}px,${ty}px,0) scale(${z}) rotate(${n.pos.r}deg)`
+      }
+      function tick(now){
+        id=0;
+        const dt=Math.min(64,Math.max(0,now-last))*.001;
+        last=now;
+        const decay=Math.exp(-rate*dt);
+        let error=0;
+        for(let i=0;i<3;i++){
+          const d=state.q[i]-target[i],a=state.v[i]+rate*d;
+          state.q[i]=target[i]+(d+a*dt)*decay;
+          state.v[i]=(state.v[i]-rate*a*dt)*decay;
+          error=Math.max(error,(i===2?400:1)*(Math.abs(state.q[i]-target[i])+Math.abs(state.v[i])/rate))
+        }
+        if(error>.07&&plate.isConnected)id=requestAnimationFrame(tick);
+        else{state.q=target.slice();state.v.fill(0)}
+        paint()
+      }
+      paint();
+      return {state,stop(){cancelAnimationFrame(id);id=0},to(t,speed){
+        target=t;rate=speed;
+        if(reduced){state.q=t.slice();paint();return}
+        if(!id){last=performance.now();id=requestAnimationFrame(tick)}
+      }}
+    }
+    const stageSize=()=>Math.min(innerWidth*1.04,innerHeight*.56,640);
+    function home(n){
+      const b=n.b.getBoundingClientRect(),size=stageSize();
+      return [b.left+b.width/2-size/2,b.top+b.height/2-size*.51923,field.clientWidth*n.pos.w/100/size]
+    }
+    let returning;
     function lift(first){
       if(focus||editing)return;
-      let index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0;
+      const interrupted=returning?.n===first?returning.plate.motor.state:null;
+      returning?.finish();
+      
+      let lighting=false,index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0;
       focus=V("div","flight");const footer=V("div","focusbar",null,focus);
       returnScroll=exhibition.scrollTop;exhibition.style.overflow="hidden";field.classList.add("away");dock.style.visibility="hidden";field.inert=dock.inert=true;
       museumBack.textContent="‹ Collection";const oldBack=museumBack.onclick;
       const size=Math.min(innerWidth*1.04,innerHeight*.56,640),y=innerHeight*.43-size*.52,x=(innerWidth-size)/2;
       const plates=new Map();
-      function source(n){const b=n.b.getBoundingClientRect(),w=field.clientWidth*n.pos.w/100;return `translate(${b.left+b.width/2-size/2}px,${b.top+b.height/2-size*.51923}px) scale(${w/size}) rotate(${n.pos.r}deg)`}
       function locate(n,offset){
         let plate=plates.get(n);
         if(!plate){
-          plate=n.photo.cloneNode(true);focus.prepend(plate);plates.set(n,plate);plate.style.width=size+"px";plate.style.transform=source(n);
+          plate=n.photo.cloneNode(true);focus.prepend(plate);plates.set(n,plate);plate.style.width=size+"px";plate.motor=spring(plate,n,n===first?interrupted:{q:[x+offset,y,1],v:[0,0,0]});
           if(!n.photo.querySelector("img")){
             const watcher=new MutationObserver(()=>{plate.replaceChildren(...[...n.photo.childNodes].map(v=>v.cloneNode(true)));watcher.disconnect()});watcher.observe(n.photo,{childList:true});
           }
           plate.getBoundingClientRect()
         }
-        plate.style.transition=drag||reduced?"none":`transform ${gravity?640:460}ms cubic-bezier(.22,.76,.18,1),opacity .32s`;
-        plate.style.transform=`translate(${x+offset}px,${y}px) rotate(${n.pos.r}deg)`;
+        plate.style.transition="opacity .28s";
+        plate.motor.to([x+offset,y,1],drag?77:gravity?14:19);
         plate.style.opacity=n===current?1:.38;
       }
       function positionAll(dx=0){
@@ -1040,29 +1156,29 @@ function engine(){
         for(const side of [-1,1]){
           const n=nodes[index+side];if(!n)continue;visible.add(n);locate(n,dx+side*(innerWidth*.5+size*.36))
         }
-        for(const [n,p] of plates)if(!visible.has(n)){p.remove();plates.delete(n)}
+        for(const [n,p] of plates)if(!visible.has(n)){p.motor.stop();p.remove();plates.delete(n)}
       }
       function resetLive(){
-        cancelAnimationFrame(frame);live=macro=false;
+        cancelAnimationFrame(frame);if(liveOwner===plates)liveOwner=null;live=macro=lighting=false;
         plates.get(current)?.querySelector("canvas")?.remove();
         const im=plates.get(current)?.querySelector("img");if(im){im.hidden=false;im.style.transform=""}
       }
       function draw(){
-        if(!focus||!live||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
+        if(!focus||!live||liveOwner!==plates||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
         const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
-        inspector.update(c,s,{...opt,...rotation,portrait:macro&&!drag?1040:undefined,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
+        inspector.update(c,s,{...opt,...rotation,focal:macro,portrait:macro&&!drag?832:undefined,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
         if(!inspector.portraitReady(c)){
           if(++rotation.retries>60){resetLive();caption();vaultNotice("Inclusion unavailable");return}
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return
         }
         const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
-        canvas.style.transform=macro?"scale(1.84)":"";canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0);matte(canvas);plate.querySelector("img").hidden=true;
+        canvas.style.transform=macro?"scale(1.43)":"";canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0);if(!macro)matte(canvas);else canvas.style.maskImage="radial-gradient(ellipse closest-side,#000 82%,transparent 100%)";if(!macro)canvas.style.maskImage="";const original=plate.querySelector("img");original.hidden=true;
       }
       function examine(detail){
         if(!current.photo.querySelector("img")){vaultNotice("Preparing portrait");return}
         if(!inspector&&!loading){vaultNotice("3D unavailable");return}
-        if(!live)rotation={retries:0,yaw:current.opt.yaw,pitch:current.opt.pitch};
-        live=true;macro=detail;caption();const img=plates.get(current).querySelector("img");
+        if(!live)rotation={retries:0,light:current.opt.light,yaw:current.opt.yaw,pitch:current.opt.pitch};
+        liveOwner=plates;live=true;macro=detail;caption();const img=plates.get(current).querySelector("img");
         if(img)img.style.transform=macro?"scale(1.84)":"";
         cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)
       }
@@ -1073,6 +1189,11 @@ function engine(){
         const actions=V("div","curation-row",null,footer);
         if(!live&&index)vbutton("‹",()=>step(-1),actions).setAttribute("aria-label","Previous");
         vbutton(live?"Browse":"Rotate",()=>{if(live){resetLive();caption()}else examine(false)},actions);
+        if(live){
+          const control=vbutton(lighting?"Rotate":"Light",()=>{lighting=!lighting;caption()},actions);
+          control.setAttribute("aria-label",lighting?"Rotate object":"Move light");
+          if(lighting)V("small","vault-kicker","Drag to move light",footer)
+        }
         vbutton(macro?"Whole":"Macro",()=>examine(!macro),actions);
         vbutton("Folio",()=>{leave(true);folio(current.c)},actions);
         if(!live&&index<nodes.length-1)vbutton("›",()=>step(1),actions).setAttribute("aria-label","Next")
@@ -1082,20 +1203,23 @@ function engine(){
       }
       function leave(immediate=false){
         if(!focus)return;
-        drag=null;resetLive();const layer=focus;focus=null;museumBack.onclick=oldBack;museumBack.textContent="‹ Studio";
+        drag=null;resetLive();const layer=focus;
+        layer.onpointerdown=layer.onpointermove=layer.onpointerup=layer.onpointercancel=null;
+        focus=null;museumBack.onclick=oldBack;museumBack.textContent="‹ Studio";
         exhibition.style.overflow="";dock.style.visibility="";field.inert=dock.inert=false;field.classList.remove("away");
         const rect=current.b.getBoundingClientRect();if(rect.top>innerHeight-90||rect.bottom<65)current.b.scrollIntoView({block:"center",behavior:"instant"});
-        for(const [n,p] of plates)if(n!==current)p.remove();
+        for(const [n,p] of plates)if(n!==current){p.motor.stop();p.remove()}
         footer.remove();layer.style.pointerEvents="none";
-        const plate=plates.get(current);plate.style.transition="transform .43s cubic-bezier(.32,0,.15,1)";plate.style.transform=source(current);
+        const plate=plates.get(current);plate.motor.to(home(current),24);
+        let timer;
         const finish=()=>{
-          layer.remove();
+          clearTimeout(timer);returning=null;plate.motor.stop();layer.remove();
           if(!focus||current!==priority){
             current.b.style.transition="none";current.b.classList.remove("lifted");
             requestAnimationFrame(()=>current.b.style.transition="")
           }
         };
-        if(immediate||reduced)finish();else setTimeout(finish,440)
+        returning={n:current,plate,finish};if(immediate||reduced)finish();else timer=setTimeout(finish,440)
       }
       museumBack.onclick=()=>leave();
       focus.onpointerdown=e=>{
@@ -1106,13 +1230,13 @@ function engine(){
         if(e.pointerId!==drag?.id)return;
         const dx=e.clientX-drag.x;
         drag.v=(e.clientX-drag.last)/Math.max(1,e.timeStamp-drag.t);drag.last=e.clientX;drag.t=e.timeStamp;
-        if(live){rotation={retries:0,yaw:drag.yaw+dx*.011,pitch:drag.pitch+(e.clientY-drag.y)*.011};cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+        if(live){rotation=lighting?{...rotation,light:drag.light+dx*.64-(e.clientY-drag.y)*.24}:{...rotation,yaw:drag.yaw+dx*.011,pitch:drag.pitch+(e.clientY-drag.y)*.011};cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
         else positionAll(dx*(dx>0&&!index||dx<0&&index===nodes.length-1?.21:1))
       };
       focus.onpointerup=focus.onpointercancel=e=>{
         if(e.pointerId!==drag?.id)return;
-        const dx=e.clientX-drag.x,v=e.timeStamp-drag.t<90?drag.v:0;drag=null;
-        if(live){draw();return}
+        if(live&&e.type==="pointercancel")rotation={yaw:drag.yaw,pitch:drag.pitch,light:drag.light,retries:0};const dx=e.clientX-drag.x,v=e.timeStamp-drag.t<90?drag.v:0;drag=null;
+        if(live){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return}
         step(e.type==="pointercancel"||Math.abs(dx)<12||Math.abs(dx+v*85)<innerWidth*.21?0:-Math.sign(dx+v*85))
       };
       step(0)
@@ -1283,7 +1407,7 @@ function engine(){
       // Persist metadata first. If the manufacturing commit fails, restore the prior metadata.
       const previous=localStorage.getItem(vaultMetaKey);
       const restoreKey=(key,value)=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)};
-      if(blocked)throw Error("Interrupted import needs recovery");localStorage.setItem(journal,JSON.stringify({meta:previous,display:baseDisplayText,keys:next.filter(c=>!casts.some(old=>old.id===c.id)).map(c=>c.id)}));try{localStorage.setItem(vaultMetaKey,JSON.stringify(nextMeta));if(!independent&&a.version===2)localStorage.setItem(displayKey,JSON.stringify(nextExhibitions));if(!save(next))throw Error("Manufacturing storage unavailable; original records retained");}catch(e){try{restoreKey(vaultMetaKey,previous);restoreKey(displayKey,baseDisplayText);localStorage.removeItem(journal)}catch{blocked=true}throw e}localStorage.removeItem(journal);
+      if(blocked)throw Error("Interrupted import needs recovery");const transaction=crypto.randomUUID();localStorage.setItem(journal,JSON.stringify({transaction,meta:previous,display:baseDisplayText,keys:next.filter(c=>!casts.some(old=>old.id===c.id)).map(c=>c.id)}));try{localStorage.setItem(vaultMetaKey,JSON.stringify(nextMeta));if(!independent&&a.version===2)localStorage.setItem(displayKey,JSON.stringify(nextExhibitions));localStorage.setItem(KEY,JSON.stringify({...JSON.parse(baseRecordText||"{}"),version:1,casts:next,draft:baseDraft,vaultTransaction:transaction}));}catch(e){try{restoreKey(vaultMetaKey,previous);restoreKey(displayKey,baseDisplayText);localStorage.removeItem(journal)}catch{blocked=true}throw e}localStorage.removeItem(journal);
       casts=next;vaultMeta=nextMeta;if(!independent)useExhibitions(nextExhibitions);await catalogue();vaultNotice("Imported "+added+" · "+duplicate+" exact duplicates preserved");
     }catch(e){vaultNotice("Import rejected: "+e.message)}
     finally{archiveFile.value=""}
@@ -1519,7 +1643,7 @@ function engine(){
   $("finishUndo").onclick=()=>{if(finishStroke||!finishHistory.length)return;finishDraft=finishHistory.pop();finishMetal=finishDraft.metal;finishUI();queue();};
   $("finishReset").onclick=()=>{if(finishStroke)return;rememberFinish();finishDraft=blankFinish();finishMetal="gold";finishUI();queue();};
   $("finishDone").onclick=()=>{if(finishStroke)return;if(finishTool){finishTool=null;}else if(!finishStudy){if(!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Discard uncommitted finishing changes?"))return;finishActive=false;finishDraft=null;finishHistory=[];}finishUI();queue();};
-  $("finishSave").onclick=()=>{if(finishStroke||!finishDraft||!validFinish(finishDraft))return;const c=currentCast();if(!c?.released)return;let next;try{next=finishVariant(c,finishDraft,uid(),Date.now());}catch(e){msg(e.message);return;}if(finishStudy){download(JSON.stringify(next,null,2),next.id+".json","application/json");msg("Study exported · Vault unchanged");return;}if(casts.length>=30){msg("Local collection is full");return;}const records=[next,...casts];if(!save(records))return;casts=records;tab("vault",next.id);msg("Finished variant kept · Original preserved");};
+  $("finishSave").onclick=()=>{if(finishStroke||!finishDraft||!validFinish(finishDraft))return;const c=currentCast();if(!c?.released)return;let next;try{next=finishVariant(c,finishDraft,uid(),Date.now());}catch(e){msg(e.message);return;}if(finishStudy){download(JSON.stringify(next,null,2),next.id+".json","application/json");msg("Study exported · Vault unchanged");return;}if(casts.length>=30){msg("Local collection is full");return;}const records=[next,...casts];if(!save(records))return;casts=records;tab("vault",next.id);primePortrait(next);msg("Finished variant kept · Original preserved");};
   function cursorFinish(e){const r=$("stage").getBoundingClientRect(),b=$("finishCursor");b.hidden=false;b.dataset.tool=finishTool;b.style.transform="translate3d("+(e.clientX-r.left)+"px,"+(e.clientY-r.top)+"px,0)";}
   function beginFinish(e){if(!e.isPrimary||finishStroke||!inspector||!finishDraft)return;const q=inspector.finishPointer(e);if(!q)return;
     if(finishTool==="hardware"){if(q.bore)changeFinding(finishDraft.hardware==="none"?"ring":finishDraft.hardware);else msg("Tap the Tag bore or choose a finding");return;}
@@ -1908,7 +2032,7 @@ function engine(){
     if(!kept)throw Error("Vault specimen could not be released");
     return validateRecord(kept,validationOptions());
   }
-  function resetVaultStudy(){
+  function resetVaultStudy(fresh=[]){
     const obj=(kind,x,y,size,depth,rot=0)=>({kind,x,y,size,depth,rot});
     if(vaultStudy==="empty")casts=[];
     else{
@@ -1919,11 +2043,13 @@ function engine(){
         casts=[validateRecord(finished,validationOptions()),original,vaultSpecimen("P-VAULT018-003","Pearl in milk","Pebble","Milk",8732,[obj("bead",0,0,1.5,.7)],"#efb5b9"),vaultSpecimen("P-VAULT018-004","Blue hour","Orb","Opal",8733,[obj("eye",0,-.12,1.1,.5)],"#93b0d3"),vaultSpecimen("P-VAULT018-005","A small orbit","Droplet","Clear",8734,[obj("chain",0,.1,1.25,.45,-21)],"#b8d2cb")];
       }
     }
+    if(fresh.length)casts=[...fresh.map(c=>validateRecord(c,validationOptions())),...casts];
     $("fresh").hidden=true;$("remove").hidden=true;
     tab(casts.length?"vault":"bench",casts[0]?.id);
     catalogue().catch(e=>msg(e.message));
   }
-  if(vaultStudy){if(!independent)useExhibitions(exhibitions);resetVaultStudy()}
+  if(vaultStudy){if(!independent)useExhibitions(exhibitions);
+    if(lab.get("casts")==="new")fetch("./casts-022.json").then(r=>r.json()).then(resetVaultStudy).catch(e=>msg(e.message));else resetVaultStudy()}
 
   const startRenderer=()=>import("./material.js")
     .then(({ createStudio }) => {

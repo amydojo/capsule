@@ -160,7 +160,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    additives:0,quick:0,volume:null,wetHeight:0,finishMask:null,finishOn:0,
+    lightRig:new V(),additives:0,quick:0,volume:null,wetHeight:0,finishMask:null,finishOn:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -195,7 +195,7 @@ function resin() {
  uniform highp sampler3D volume; uniform float wetHeight,quick,additives;
  uniform float flow,opal,tag,seed,cut1,cut2;
  uniform sampler2D finishMask; uniform float finishOn;
- uniform vec3 heights; uniform float modern,cloudiness,suspended;
+ uniform vec3 lightRig; uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
  uniform mat4 localView,localProjection;
  // Trace from the curved entrance face to a capture plane. The three
@@ -211,7 +211,7 @@ function resin() {
    float path=distanceInBody;
    vec2 d=vec2(.00048+.002*path+.003*cloudiness,0.);
    vec4 soft=(texture2D(film,uv+d)+texture2D(film,uv-d)+texture2D(film,uv+d.yx)+texture2D(film,uv-d.yx))*.25;
-   art=mix(art,soft,.075+.48*path+.28*cloudiness);
+   art=mix(art,soft,(.075+.48*path+.28*cloudiness)*(1.-.56*lightRig.z));
    // Project a faint soft shadow behind the inclusion, with separation
    // proportional to the space between it and the exit surface.
    float gap=max(.0,.18+height*sign(facing));
@@ -283,6 +283,13 @@ function resin() {
    float thicknessBand=smoothstep(.86,.97,radial);
    totalDiffuse*=1.-.23*inner-.22*thicknessBand;
    totalDiffuse+=vec3(.72,.88,1.)*(.34*line+.16*thicknessBand)*incidence;
+   // Studio strip response follows the refracting shoulder. No painted reflections.
+   if(lightRig.z>0.){
+     float tilt=dot(normal.xy,lightRig.xy);
+     float wrap=clamp(.46+.54*tilt,0.,1.);
+     totalDiffuse*=1.-(.26+.27*(1.-wrap))*thicknessBand;
+     totalDiffuse+=lightRig.z*(.12*bead+.36*line+.20*wall)*wrap*vec3(.84,.96,1.);
+   }
    vec3 bare=totalDiffuse;
    if(suspended>.5){
      vec3 incident=normalize(-vViewPosition);
@@ -857,10 +864,24 @@ export function createStudio(canvas, queue, E) {
       camera.layers.set(0);
     }
   }
+  // A single blurred edge of the existing mold footprint approximates a
+  // refracted light pool. This is an artistic proxy, not photon transport.
+  const pool=add(scene,shadow.geometry,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{shapeMask:{value:null},axis:{value:new T.Vector2()},tint:{value:new T.Color()},gain:{value:0}},
+    vertexShader:"varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`uniform sampler2D shapeMask;uniform vec2 axis;uniform vec3 tint;uniform float gain;varying vec2 st;
+    void main(){
+      float a=texture2D(shapeMask,st).a;
+      float b=texture2D(shapeMask,st+axis*.045).a;
+      float edge=max(0.,b-a)*smoothstep(-.1,.34,dot(.5-st,axis));
+      gl_FragColor=vec4(tint,gain*edge);
+    }`
+  }),0,0,-1.44);
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -872,6 +893,8 @@ export function createStudio(canvas, queue, E) {
     body.scale.z=thicknessScale;
     zoom = scale;
     camera.zoom = zoom;
+    if(focal)camera.setViewOffset(1040,1080,130,135,780,810);
+    else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix();
     root.rotation.set(pitch, yaw, -0.065, "YXZ");
     const angle = (light * Math.PI) / 180;
@@ -904,11 +927,26 @@ export function createStudio(canvas, queue, E) {
     );
     shadow.material.opacity = free ? (modern ? 0.37 : 0.49) : 0.74;
     if(exhibitionMode)shadow.material.opacity=exhibition==="conservation"?.18:.145;
+    // All settings are reset when leaving the photographic stage.
+    const studio=exhibitionMode&&rig, cool=studio==="crystal", night=studio==="spectral";
+    const lx=-Math.cos(angle+.51),ly=Math.sin(angle+.51);
+    scene.environmentIntensity=studio?(night?1.35:cool?.93:.82):1;
+    key.color.setHex(studio?(night?0xc7ecff:cool?0xf6fcff:0xffdfb7):0xfff0df);
+    glass.userData.fields.lightRig.value.set(lx,ly,studio?(night?1.4:cool?1:.45):0);
+    if(studio){
+      scene.background.setHex(night?0x18232e:cool?0xd6e0e2:0xeadbc7);
+      scene.environmentRotation.set(night?-.35:cool?.18:.11,night?.86:cool?-.33:.24,angle);
+      key.position.set(5*lx,5*ly,night?1.9:3.1);
+      key.intensity=night?3.8:cool?2.5:2.05;
+      renderer.toneMappingExposure=(night?1.22:cool?1.06:1.04)*(c.material==="Milk"?.91:1);
+      shadow.material.opacity=night?.27:cool?.15:.21;
+    }else scene.environmentRotation.x=scene.environmentRotation.y=0;
     if(m)shadow.material.opacity=(.74-.37*m.clear)*(1-.46*m.z);
     shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
     bore.material.metalness = modern ? 0.46 : 0.8;
     bore.material.color.setHex(modern ? 0xcac6b9 : 0x908787);
 
+    if(studio)shadow.position.set(-lx*.14,-ly*.14,-1.47);
     backMat.color.setHex(modern ? 0x978f85 : 0x80716a);
     backMat.roughness = modern ? 0.072 : 0.105;
     base.color.setHex(modern ? 0xded7c7 : 0xc5beb0);
@@ -1015,6 +1053,14 @@ export function createStudio(canvas, queue, E) {
       glass.roughness=sample==="satin"?.29:.59
       glass.clearcoat=sample==="satin"?.14:.025
       glass.transmission*=sample==="satin"?.94:.65
+    }
+    pool.visible=!!studio&&!milk;
+    if(pool.visible){
+      const q=pool.material.uniforms;
+      pool.position.set(-lx*.225,-ly*.225,-1.44);pool.scale.copy(shadow.scale);
+      q.shapeMask.value=shadow.material.map;q.axis.value.set(lx,ly);
+      q.tint.value.set(c.pigment||"#eeeeee").lerp(white,.36);
+      q.gain.value=(night?.27:cool?.11:.16)*glass.transmission
     }
     const split = modern && c.objects.length > 0 && c.fill >= 0.98;
     const depths = [0, 0, 0],
