@@ -1,3 +1,4 @@
+import {Peel} from "./research/peel.mjs";
 import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
 import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
 import {MoldAtelier} from "./atelier.js";
@@ -148,19 +149,19 @@ function engine(){
     msg("Sealed · Cures while you’re away");
     tab("chamber", c.id);
   }
-  function release() {
-    let c = currentCast();
-    if (!c || E.phase(c, Date.now()) !== "ready") return;
-    let next = casts.map((x) =>
-      x.id === c.id
-        ? { ...x, released: Date.now(), finalState: E.snapshot(x,Date.now()) }
-        : x,
-    );
-    if (!save(next)) return;
-    casts = next;
-    tab("vault", c.id);
-    demold = reduced ? 0 : performance.now() + 900;
-    msg("Saved to Vault");
+  function eligible(c){return !!c&&!c.released&&(!!c.demoldSnapshot||E.phase(c,Date.now())==="ready")}
+  function freeze(c){if(!eligible(c))return null;if(c.demoldSnapshot)return c;const next=casts.map(x=>x.id===c.id?{...x,demoldSnapshot:E.snapshot(x,Date.now())}:x);if(!save(next))return null;casts=next;return currentCast()}
+  function release(mode="accessible") {
+    let c=currentCast();if(releaseBusy||!eligible(c)||(mode==="gesture"&&!peel?.ready))return;
+    releaseBusy=true;try{
+    c=freeze(c);if(!c)return;
+    const finalState=c.demoldSnapshot,oldPeel=peel;
+    const next=casts.map(x=>{if(x.id!==c.id)return x;const {demoldSnapshot,...record}=x;return {...record,released:Date.now(),finalState}});
+    if(!save(next))return;
+    casts=next;oldPeel?.finish();tab("vault",c.id);peel=oldPeel;
+    demold=reduced?0:performance.now()+900;
+    msg("Released · Kept in Vault");if(mode==="gesture")navigator.vibrate?.(12);
+    }finally{releaseBusy=false}
   }
   function download(data, name, type) {
     let u = URL.createObjectURL(new Blob([data], { type })),
@@ -223,6 +224,7 @@ function engine(){
     sheet = $("sheet"),
     fields = $("fields");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let peel=null,peelPointer=null,releaseBusy=false;
   let flowBackup,
     zoom = 1,
     until = 0,
@@ -262,6 +264,7 @@ function engine(){
     queue();
   }
   function tab(name, id) {
+    peel=null;peelPointer=null;
     if (flow) stopPour();
     sheet.close();
     selected = -1;
@@ -326,10 +329,11 @@ function engine(){
   }
   function render() {
     const c = currentCast() || drafts,
-      s = view === "bench" ? E.state(0) : E.snapshot(c, Date.now());
+      s = view === "bench" ? E.state(0) : (c.demoldSnapshot??E.snapshot(c, Date.now()));
     const now = performance.now(),
       stir = Math.max(0, (until - now) / 1150),
       lifting = Math.max(0, (demold - now) / 900);
+    if(peel){const before=peel.gap.slice();if(peel.step()&&view==="chamber"){release("gesture");if(view!=="chamber")return}if(peel.active>=0||peel.gap.some((v,i)=>Math.abs(v-before[i])>.0003))queue();}
     if (stir || lifting) queue();
     if (inspector)
       try {
@@ -339,7 +343,8 @@ function engine(){
           free: !!c.released || inspect,
           light: angle,
           pouring: animating && view === "bench",
-          moving: !!gesture || !!pull,
+          moving: !!gesture || peel?.active>=0 || !!pull,
+          peel,
           stir,
           lifting,
           scale: zoom + 0.08 * pull,
@@ -359,12 +364,13 @@ function engine(){
   }
   function updateClock(c,s){
       last=c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60));
-      const ready = E.phase(c, Date.now()) === "ready";
+      const ready = eligible(c);
       $("release").disabled = !ready;
-      $("release").textContent = ready ? "Pull up to demold ↑" : "Curing";
+      $("release").textContent = ready ? "Release without gesture" : "Curing";
+      document.querySelector("progress").hidden=ready;
       document.querySelector("progress").value = s.f;
       $("info").textContent =
-        s.model===CURE_VERSION ? remaining(c)+" · "+s.phase+" · "+Math.round(s.temperature)+"°C" : remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion";
+        ready?(inspector?"Grip the silicone rim and peel outward.":"Ready · Use accessible release"):(s.model===CURE_VERSION ? remaining(c)+" · "+s.phase+" · "+Math.round(s.temperature)+"°C" : remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion");
   }
   function change() {
     persist();
@@ -836,6 +842,8 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
+    if(view==="chamber"&&inspector&&eligible(currentCast())&&peelPointer===null&&!touches.size){const p=inspector.peelPointer(e);const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);if(candidate.begin(p.x,p.y)){if(!freeze(currentCast())){candidate.end();return}peel=candidate;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return}}
+    if(peelPointer!==null)return;
     if (touches.size === 2 || flow || delivery) return;
     surface.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -866,6 +874,7 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
+    if(e.pointerId===peelPointer){const p=inspector?.peelPointer(e);if(p){peel.move(p.x,p.y);queue()}return}
     if (!touches.has(e.pointerId) || !gesture) return;
     const a = gesture,
       o = a.o;
@@ -895,6 +904,7 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
+        if(e.pointerId===peelPointer){peel.end();peelPointer=null;queue();return}
         if (!touches.delete(e.pointerId)) return;
         if (!touches.size) {
           if (gesture?.o) persist();
@@ -902,34 +912,7 @@ function engine(){
           queue();
         }
       };
-  const handle = $("release");
-  let origin = null;
-  handle.onpointerdown = (e) => {
-    origin = e.clientY;
-    handle.setPointerCapture(e.pointerId);
-  };
-  handle.onpointermove = (e) => {
-    if (origin === null) return;
-    pull = E.clamp((origin - e.clientY) / 86);
-    handle.style.transform = "translateY(" + -pull * 34 + "px)";
-    queue();
-  };
-  handle.onpointerup = (e) => {
-    if (origin === null) return;
-    const ready = pull > 0.7;
-    handle.onpointercancel();
-    if (ready) release();
-    else msg("Pull the red handle upward");
-  };
-  handle.onpointercancel = () => {
-    origin = null;
-    pull = 0;
-    handle.style.transform = "";
-    queue();
-  };
-  handle.onclick = (e) => {
-    if (!e.detail) release();
-  };
+  $("release").onclick=()=>release("accessible");
   oc.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     inspector = null;
@@ -947,7 +930,7 @@ function engine(){
   let last = "";
   setInterval(() => {
     if (view === "chamber" && currentCast()) {
-      const c=currentCast(),s=E.snapshot(c,Date.now());
+      const c=currentCast(),s=c.demoldSnapshot??E.snapshot(c,Date.now());
       // Keep the countdown at 1 Hz without re-rendering three optical passes
       // for every second of an overnight cure.
       if(last!==c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60)))queue();
