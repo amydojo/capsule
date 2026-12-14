@@ -1,5 +1,7 @@
+import {MoldAtelier} from "./atelier.js";
 import {SupplyLibrary,parseMeshGLB,decode64} from "./supplies/import.js";
-function outline(m) {
+function outline(m,custom) {
+  if(MoldAtelier.names.slice(4).includes(m))return MoldAtelier.contour(m,custom);
   const p = [],
     cx = 260,
     cy = 270;
@@ -269,7 +271,7 @@ function resin() {
    vec3 bare=totalDiffuse;
    if(suspended>.5){
      vec3 incident=normalize(-vViewPosition);
-     vec3 direction=transpose(mat3(localView))*refract(incident,normal,1./1.49);
+     mat3 basis=mat3(localView); vec3 direction=vec3(dot(basis[0],refract(incident,normal,1./1.49))/dot(basis[0],basis[0]),dot(basis[1],refract(incident,normal,1./1.49))/dot(basis[1],basis[1]),dot(basis[2],refract(incident,normal,1./1.49))/dot(basis[2],basis[2]));
      float side=localView[2].z;
      if(side>0.)totalDiffuse=throughPlane(rearFilm,heights.x,direction,totalDiffuse,side);
      else totalDiffuse=throughPlane(frontFilm,heights.z,direction,totalDiffuse,side);
@@ -415,9 +417,11 @@ export function createStudio(canvas, queue, E) {
     });
     group.clear();
   }
-  function setMold(m) {
+  let shapeKey="",thicknessScale=1;
+  function setMold(m,custom) {
     shape = m;
-    points = outline(m);
+    shapeKey=JSON.stringify([m,custom??null]);
+    points = outline(m,custom);
     boundary.value?.dispose();
     boundary.value = texture(512, (g) => {
       g.translate(256, 256);
@@ -476,7 +480,7 @@ export function createStudio(canvas, queue, E) {
       z = -0.19 + 0.38 * f,
       h = Math.min(0.065, f * 0.14),
       wet = 1 - s.alpha;
-    const k = [modern, shape, f, wet, pouring, swirl].join("/");
+    const k = [modern, shapeKey, f, wet, pouring, swirl].join("/");
     if (k === geometryKey) return;
     geometryKey = k;
     const rows = [
@@ -659,6 +663,15 @@ export function createStudio(canvas, queue, E) {
         }),
       );
     }
+    if(!c.id||c.renderer==="press-008"){
+      // Conservative footprint from actual child geometry. Preserve requested placement in the recipe;
+      // deterministic wall fitting resolves its effective position and scale at render time.
+      let radius=0,halfZ=0;const v=new T.Vector3();
+      g.updateMatrix();
+      for(const child of g.children){if(!child.isMesh)continue;child.updateMatrix();let pos=child.geometry.getAttribute("position");for(let k=0;k<pos.count;k++){v.fromBufferAttribute(pos,k).applyMatrix4(child.matrix);radius=Math.max(radius,Math.hypot(v.x*g.scale.x,v.y*g.scale.y));halfZ=Math.max(halfZ,Math.abs(v.z*g.scale.z))}}
+      const q=MoldAtelier.fit(points,g.position.x,g.position.y,radius,g.position.z,halfZ,shape==="Tag");
+      g.position.set(q.x,q.y,q.z);g.scale.multiplyScalar(q.scale);
+    }
   }
   function populate(c, s) {
     const sig = JSON.stringify([
@@ -670,7 +683,8 @@ export function createStudio(canvas, queue, E) {
       c.density,
       c.stir,
       s.travel,
-      shape,
+      shapeKey,
+      !c.id||c.renderer==="press-008",
     ]);
     if (signature === sig) return;
     signature = sig;
@@ -684,12 +698,12 @@ export function createStudio(canvas, queue, E) {
       const x = p.x * 0.875,
         y = -p.y,
         z = (rng() - 0.5) * 0.31;
-      if (
+      if (MoldAtelier.names.slice(4).includes(shape) ? MoldAtelier.signedDistance(points,x,y)<.025 : (
         points.some(([a, b], i) => {
           const [u, v] = points[(i + 1) % points.length];
           return (u - a) * (y - b) - (v - b) * (x - a) > 0.00001;
         })
-      )
+      ))
         continue;
       const air = p.kind === "bubble",
         r = p.r * (modern ? (air ? 0.58 : 0.44) : 0.79);
@@ -767,12 +781,14 @@ export function createStudio(canvas, queue, E) {
     s,
     { yaw, pitch, light, free, pouring, stir, lifting, scale, moving },
   ) {
-    modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007";
+    modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
     const width = fast ? 390 : 780;
     if (canvas.width !== width)
       renderer.setSize(width, (width * 540) / 520, false);
-    if (c.mold !== shape) setMold(c.mold);
+    if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
+    thicknessScale=Object.hasOwn(MoldAtelier.profiles,c.profile)?MoldAtelier.profiles[c.profile]:1;
+    body.scale.z=thicknessScale;
     zoom = scale;
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -783,6 +799,7 @@ export function createStudio(canvas, queue, E) {
     tray.visible = !free || lifting > 0;
     tray.position.z = -(free ? 1.8 * (1 - lifting) : 0);
     tray.scale.setScalar(1 + (free ? 0.16 * (1 - lifting) : 0));
+    tray.scale.z*=thicknessScale;
     body.position.z = free ? 0.22 * lifting : 0;
     shadow.scale.set(
       free ? 0.91 * Math.max(0.26, Math.abs(Math.cos(yaw))) : 1,
@@ -800,6 +817,7 @@ export function createStudio(canvas, queue, E) {
     silicone.color.setHex(modern ? 0x797570 : 0x827e77);
     glass.userData.fields.tag.value = shape === "Tag" ? 1 : 0;
     pin.visible = shape === "Tag" && !free;
+    pin.scale.y=thicknessScale;pin.position.z=.034*thicknessScale;
     bore.visible = shape === "Tag" && c.fill > 0.01;
     bore.scale.y = modern ? c.fill * 1.04 : c.fill;
     bore.position.z = -0.19 + 0.19 * c.fill;
@@ -821,7 +839,7 @@ export function createStudio(canvas, queue, E) {
         : 0.99 - 0.08 * d;
     glass.roughness =
       (milk ? 0.135 : opal ? 0.087 : 0.035) + 0.019 * (1 - s.alpha);
-    glass.thickness = 0.29 * c.fill;
+    glass.thickness = 0.29 * c.fill * thicknessScale;
     glass.attenuationDistance = 0.84 - 0.65 * d;
     glass.iridescence = opal ? 0.87 : 0.015;
     glass.dispersion = opal ? 0.55 : 0.055;
@@ -860,7 +878,7 @@ export function createStudio(canvas, queue, E) {
         : opal
           ? 0.86 - 0.22 * d
           : 0.998 - 0.024 * d;
-      glass.thickness = 0.39 * c.fill;
+      glass.thickness = 0.39 * c.fill * thicknessScale;
       glass.attenuationDistance = milk ? 0.64 : opal ? 0.86 : 1.15 - 0.73 * d;
       for (const k of ["dyeA", "dyeB", "dyeC"]) {
         const tone = u[k].value;
