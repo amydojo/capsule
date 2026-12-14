@@ -726,7 +726,10 @@ function engine(){
     button("Back",openAtelier,true)
   }
   $("atelier").onclick=openAtelier;
-  $("home").onclick = home;
+  // 016H: reset on primary pointer-down, not the compatibility click that
+  // mobile browsers can suppress immediately after canvas manipulation.
+  toolButton($("home"),()=>{if(paint||finishStroke||peelPointer!==null)return;home();});
+
   for (const k of ["mold", "material", "duration"])
     $(k).onchange = (e) => {
       drafts[k] = k === "duration" ? +e.target.value : e.target.value;

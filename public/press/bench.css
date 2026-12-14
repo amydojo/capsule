@@ -723,7 +723,9 @@ body[data-layout=rail] #rack button[aria-pressed=true],#finishRack button[aria-p
 body[data-layout=rail] #rack button[aria-pressed=true] i,#finishRack button[aria-pressed=true] i{transform:rotate(38deg) translateY(-2px)}
 body[data-layout=rail] #rack button[aria-pressed=true]:after,#finishRack button[aria-pressed=true]:after{content:"";position:absolute;right:5px;top:5px;background:#983931;width:4px;height:4px;border-radius:50%}
 body[data-layout=rail][data-activity=inlay] #rack :is(#needle,#rod,#paddle){display:none}
-body[data-layout=rail] #stage:has(#rack:not([hidden])) #home,#stage:has(#finishRack:not([hidden])) #home{right:74px}
+/* 016H: the view reset is a fixed utility, never a full-width overlay.
+   Preserve its upper-left position whether the cradle is open or withdrawn. */
+#stage #home{left:10px;right:auto;top:9px;width:48px;min-width:48px;max-width:48px;height:44px;min-height:44px;padding:0;z-index:4;touch-action:manipulation;text-align:center;font-variant-numeric:tabular-nums}
 body[data-layout=rail] #desk{padding:0 16px}
 body[data-layout=rail] #bench .title{height:48px}
 body[data-layout=rail] #mixing{font-size:clamp(20px,5.9vw,28px);font-weight:400;letter-spacing:-.055em}
