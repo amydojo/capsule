@@ -793,3 +793,48 @@ body[data-layout=rail] #lift{background:transparent;box-shadow:none;color:#514a4
 body[data-layout=rail] #stage:has(#rack:not([hidden])) #lift{right:65px}
 @media(max-height:740px){body[data-layout=rail] :is(#rack,#finishRack){gap:0;padding:0}body[data-layout=rail] :is(#rack,#finishRack) button{flex-basis:48px}body[data-layout=rail] :is(#rack,#finishRack) button i{scale:.85}}
 @media(prefers-reduced-motion:reduce){body[data-layout=rail] :is(#rack,#finishRack) .instrument-name,body[data-layout=rail] :is(#rack,#finishRack) button i{transition:none}}
+
+/* 024 — Wide atelier. Keep the approved portrait rules intact. */
+@media (min-width:900px), (min-width:640px) and (orientation:landscape){
+  main,body[data-layout=rail] main{
+    width:100%;max-width:none;height:100dvh;min-height:0;
+    grid-template-columns:minmax(0,1fr) minmax(280px,clamp(300px,33vw,460px));
+    grid-template-rows:auto minmax(0,1fr);
+    padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    gap:0 clamp(12px,2vw,32px);
+    --rail:64px;
+  }
+  main>header,body[data-layout=rail] main>header{grid-column:1/-1;height:clamp(44px,7dvh,76px);padding:0 12px;border:0}
+  main>#stage,body[data-layout=rail] main>#stage{grid-column:1;grid-row:2;min-width:0;min-height:0;margin:0;border-radius:16px}
+  main>#desk,body[data-layout=rail] main>#desk{grid-column:2;grid-row:2;align-self:stretch;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:clamp(10px,2.8vh,36px) clamp(8px,1.4vw,20px);display:flex;flex-direction:column;justify-content:safe center}
+  #desk>#bench,#desk>#kept,#desk>#studies{flex:none;width:100%}
+  body[data-layout=rail] #bench .title{height:56px}
+  body[data-layout=rail] #mixing{font-size:clamp(21px,2vw,29px)}
+  body[data-layout=rail] #pigments{height:64px}
+  #tray{height:72px;grid-template-columns:repeat(7,minmax(42px,1fr));overflow-x:auto;overflow-y:hidden}
+  #tray button{height:66px}
+  body[data-layout=rail] #bench .foot{height:106px}
+  body[data-layout=rail] #pour svg{width:70px}
+  body[data-layout=rail] :is(#rack,#finishRack){min-height:0;justify-content:safe center;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;touch-action:pan-y}
+  body[data-layout=rail] :is(#rack,#finishRack) button{flex:0 0 52px}
+  body[data-layout=rail] :is(#rack,#finishRack) button:hover .instrument-name{opacity:1}
+  #stage:has(#finishRack:not([hidden])) #lift{right:70px}
+  #kept #record{white-space:normal;overflow-wrap:anywhere}
+  #exports{flex-wrap:wrap;gap:0 12px}
+  dialog{width:min(440px,46vw);max-height:calc(100dvh - 24px);margin:auto max(12px,env(safe-area-inset-right)) auto auto;border-radius:16px;overflow:auto;padding:10px 20px}
+  #fields{max-height:calc(100dvh - 100px)}
+}
+@media (min-width:640px) and (orientation:landscape) and (max-height:520px){
+  main,body[data-layout=rail] main{grid-template-columns:minmax(0,1fr) minmax(260px,39vw);gap:0 8px;--rail:56px}
+  main>header,body[data-layout=rail] main>header{height:44px}
+  main>#desk,body[data-layout=rail] main>#desk{padding:4px 6px;justify-content:flex-start}
+  body[data-layout=rail] #bench .title{height:44px}
+  body[data-layout=rail] #pigments{height:48px}
+  #tray{height:56px}
+  #tray button{height:52px}
+  body[data-layout=rail] #bench .foot{height:78px}
+  body[data-layout=rail] #pour svg{width:52px}
+  body[data-layout=rail] :is(#rack,#finishRack) button{flex:0 0 44px;min-height:44px}
+  #kept{padding:4px 0}
+  #finishRack i{height:18px}
+}

@@ -984,6 +984,28 @@ function engine(){
     #exhibition .vault-status:not(:empty){position:fixed;top:52px;background:var(--paper);z-index:120;padding:12px 20px;pointer-events:none}
     #exhibition .index{max-height:44dvh;overflow:auto}
     #exhibition .index button{display:block;width:100%;text-align:left}
+    @media (min-width:900px), (min-width:640px) and (orientation:landscape){
+      #exhibition:has(.composition) .museum-header{padding:6px clamp(24px,4vw,64px)}
+      #exhibition:has(.composition) #fields{max-width:1500px}
+      #exhibition .composition{width:min(calc(100% - 40px),1100px,150dvh)}
+      #exhibition .dock{max-width:1100px;margin:0 auto;padding-inline:clamp(20px,3vw,40px)}
+      #exhibition .flight .focusbar{left:auto;right:5%;top:50%;bottom:auto;transform:translateY(-50%);width:30%;max-width:400px;text-align:left;padding:16px 0;max-height:calc(100% - 20px);overflow:auto}
+      #exhibition .focusbar h2{white-space:normal;overflow-wrap:anywhere;font-size:clamp(25px,3vw,48px);line-height:1.02}
+      #exhibition .focusbar .curation-row{justify-content:flex-start;gap:4px 18px}
+      #exhibition .focusbar .curation-row button{min-width:44px}
+      #exhibition .focusbar p{max-height:5em}
+      #exhibition .index{max-height:36dvh}
+      #exhibition .relic:hover{filter:brightness(1.025)}
+    }
+    @media(min-width:640px) and (orientation:landscape) and (max-height:520px){
+      #exhibition:has(.composition) .museum-header{padding:0 20px}
+      #exhibition .flight{inset:44px 0 0}
+      #exhibition .flight .focusbar{right:3%;width:32%;padding:4px 0}
+      #exhibition .focusbar h2{font-size:clamp(21px,3vw,30px);margin:4px 0}
+      #exhibition .focusbar .curation-row{gap:0 8px}
+      #exhibition .dock{padding-block:0}
+      #exhibition .index{max-height:30dvh}
+    }
     `);
     const studyName=new URLSearchParams(location.search).get("study"),gravity=studyName==="gravity",lum=studyName==="luminance",aff=studyName==="affection";
     // A cancelled pan can suppress the next compatibility click on mobile.
@@ -1022,6 +1044,15 @@ function engine(){
     const pattern=gravity?[[39,38,87,-8],[76,79,50,12],[25,104,53,-10],[61,142,73,8],[19,166,42,-10]]:
       aff?[[38,46,77,0],[76,28,44,-6],[67,87,61,5],[23,121,45,0],[64,151,76,-5]]:
       [[34,37,85,-12],[77,62,51,15],[24,91,51,-18],[64,125,lum?88:73,8],[19,151,45,-13]];
+    const wideQuery=matchMedia("(min-width:900px), (min-width:640px) and (orientation:landscape)");
+    let wasWide=wideQuery.matches,resizeEncounter=null;
+    const widePattern=[[26,24,49,-12],[65,18,32,15],[85,44,32,-18],[48,55,43,8],[14,51,32,-13]];
+    function defaultPosition(i){
+      const wide=wideQuery.matches&&!gravity&&!lum&&!aff;
+      const [a,h,w,r]=(wide?widePattern:pattern)[i%5];
+      const single=entries.length===1;
+      return {field:true,x:single?50:Math.floor(i/5)%2?100-a:a,y:single?(wide?40:76):h+Math.floor(i/5)*(wide?83:182),w:single?(wide?70:96):w,r:single?0:r,pose:[0,1,2,0,1][i%5]}
+    }
     function place(n){
       let {x,y,w,r}=n.pos;
       Object.assign(n.b.style,{left:x+"%",top:y/100*field.clientWidth+"px",width:w+"%",rotate:r+"deg"});
@@ -1079,7 +1110,7 @@ function engine(){
         if(!editing&&draft.members&&!draft.members.includes(e.k))continue;
         const i=entries.indexOf(e),[a,h,w,r]=pattern[i%5],v=draft.positions[e.k];
         const pos=v?.field?{...v}:v?{field:true,x:v.x,y:Math.floor(i/2)*72+v.y*.72,w:v.w,r:0,pose:v.pose}:
-          {field:true,x:entries.length===1?50:Math.floor(i/5)%2?100-a:a,y:entries.length===1?76:h+Math.floor(i/5)*182,w:entries.length===1?96:w,r:entries.length===1?0:r,pose:[0,1,2,0,1][i%5]};
+          defaultPosition(i);
         const b=vbutton("",event=>{if(!event.detail)editing?select(n):lift(n)},field);b.className="relic";b.setAttribute("aria-label",labelOf(e));
         const photo=V("div","vault-photo",null,b);V("small","",labelOf(e),photo);
         const n={...e,b,photo,pos,opt:shot(env,pos.pose)};
@@ -1186,15 +1217,15 @@ function engine(){
         if(!id){last=performance.now();id=requestAnimationFrame(tick)}
       }}
     }
-    const stageSize=()=>Math.min(innerWidth*1.04,innerHeight*.56,640);
-    function home(n){
-      const b=n.b.getBoundingClientRect(),size=stageSize();
+    const stageSize=()=>wideQuery.matches?Math.min(innerWidth*.60,innerHeight*.80,760):Math.min(innerWidth*1.04,innerHeight*.56,640);
+    function home(n,size=stageSize()){
+      const b=n.b.getBoundingClientRect();
       return [b.left+b.width/2-size/2,b.top+b.height/2-size*.51923,field.clientWidth*n.pos.w/100/size]
     }
     let returning;
     exhibition.onscroll=()=>{if(returning)reattach()};
     function reattach(){
-      returning.plate.motor.to(home(returning.n),24,returning.finish)
+      returning.plate.motor.to(home(returning.n,parseFloat(returning.plate.style.width)),24,returning.finish)
     }
     function lift(first){
       if(focus||editing)return;
@@ -1205,7 +1236,7 @@ function engine(){
       focus=V("div","flight");const footer=V("div","focusbar",null,focus);
       returnScroll=exhibition.scrollTop;exhibition.style.overflow="hidden";field.classList.add("away");dock.style.visibility="hidden";field.inert=dock.inert=true;
       museumBack.textContent="‹ Collection";const oldBack=museumBack.onclick;
-      const size=Math.min(innerWidth*1.04,innerHeight*.56,640),y=innerHeight*.43-size*.52,x=(innerWidth-size)/2;
+      let size=stageSize(),y=wideQuery.matches?(innerHeight+44-size*1.03846)/2:innerHeight*.43-size*.52,x=(innerWidth*(wideQuery.matches?.65:1)-size)/2;
       const plates=new Map();
       function locate(n,offset){
         let plate=plates.get(n);
@@ -1229,6 +1260,21 @@ function engine(){
         }
         for(const [n,p] of plates)if(!visible.has(n)){p.motor.stop();p.remove();plates.delete(n)}
       }
+      resizeEncounter=()=>{
+        if(!focus)return;
+        if(drag){
+          if(live)rotation={yaw:drag.yaw,pitch:drag.pitch,light:drag.light,retries:0};
+          const id=drag.id;drag=null;if(focus.hasPointerCapture(id))focus.releasePointerCapture(id);
+        }
+        const old=size;size=stageSize();
+        x=(innerWidth*(wideQuery.matches?.65:1)-size)/2;y=wideQuery.matches?(innerHeight+44-size*1.03846)/2:innerHeight*.43-size*.52;
+        for(const p of plates.values()){
+          const {q,v}=p.motor.state;
+          q[0]+=(old-size)/2;q[1]+=(old-size)*.51923;q[2]*=old/size;v[2]*=old/size;
+          p.style.width=size+"px";
+        }
+        positionAll();if(live){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+      };
       function resetLive(){
         exposure=null;cancelAnimationFrame(frame);if(liveOwner===plates)liveOwner=null;live=macro=lighting=false;resumeJobs();
         plates.get(current)?.querySelector("canvas")?.remove();
@@ -1313,7 +1359,7 @@ function engine(){
         if(!focus)return;
         drag=null;resetLive();const layer=focus;
         layer.onlostpointercapture=layer.onpointerdown=layer.onpointermove=layer.onpointerup=layer.onpointercancel=null;
-        focus=null;museumBack.onclick=oldBack;museumBack.textContent="‹ Studio";
+        focus=null;resizeEncounter=null;museumBack.onclick=oldBack;museumBack.textContent="‹ Studio";
         exhibition.style.overflow="";dock.style.visibility="";field.inert=dock.inert=false;field.classList.remove("away");
         const rect=current.b.getBoundingClientRect();if(rect.top>innerHeight-90||rect.bottom<65)current.b.scrollIntoView({block:"center",behavior:"instant"});
         for(const [n,p] of plates)if(n!==current){p.motor.stop();p.remove()}
@@ -1326,7 +1372,7 @@ function engine(){
             requestAnimationFrame(()=>current.b.style.transition="")
           }
         };
-        returning={n:current,plate,finish};if(immediate)finish();else plate.motor.to(home(current),24,finish)
+        returning={n:current,plate,finish};if(immediate)finish();else plate.motor.to(home(current,parseFloat(plate.style.width)),24,finish)
       }
       museumBack.onclick=()=>leave();
       focus.onpointerdown=e=>{
@@ -1344,12 +1390,21 @@ function engine(){
         if(e.pointerId!==drag?.id)return;
         if(live&&e.type!=="pointerup")rotation={yaw:drag.yaw,pitch:drag.pitch,light:drag.light,retries:0};const dx=e.clientX-drag.x,dy=e.clientY-drag.y,v=e.timeStamp-drag.t<90?drag.v:0;drag=null;
         if(live){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return}
-        step(e.type!=="pointerup"||Math.abs(dx)<Math.max(12,Math.abs(dy)*1.2)||Math.abs(dx+v*85)<innerWidth*.21?0:-Math.sign(dx+v*85))
+        step(e.type!=="pointerup"||Math.abs(dx)<Math.max(12,Math.abs(dy)*1.2)||Math.abs(dx+v*85)<(wideQuery.matches?Math.min(size*.25,140):innerWidth*.21)?0:-Math.sign(dx+v*85))
       };
       step(0)
     }
     render();if(restore)exhibition.scrollTop=returnScroll;
-    const resize=new ResizeObserver(()=>{if(epoch!==catalogueEpoch){resize.disconnect();resumeJobs();return}nodes.forEach(place);height();if(returning)reattach()});resize.observe(field);
+    function onViewport(){
+      if(epoch!==catalogueEpoch){window.removeEventListener("resize",onViewport);resumeJobs();return}
+      if(wasWide!==wideQuery.matches&&!editing){
+        nodes.forEach(n=>{if(!draft.positions[n.k])n.pos=defaultPosition(entries.indexOf(entries.find(e=>e.k===n.k)))});
+      }
+      wasWide=wideQuery.matches;nodes.forEach(place);height();
+      if(resizeEncounter)resizeEncounter();if(returning)reattach()
+    }
+    window.addEventListener("resize",onViewport);
+    const resize=new ResizeObserver(()=>{if(epoch!==catalogueEpoch){resize.disconnect();window.removeEventListener("resize",onViewport);resumeJobs();return}nodes.forEach(place);height();if(returning)reattach()});resize.observe(field);
     const distance=n=>{const b=n.b.getBoundingClientRect();return n===priority?-3:focus&&Math.abs(nodes.indexOf(n)-nodes.indexOf(priority))===1?-2:n.b.hidden?Infinity:Math.max(0,b.top-innerHeight,-b.bottom)};
     void (async()=>{while(epoch===catalogueEpoch&&vaultIsOpen()){
       if(!jobs.length||live){
