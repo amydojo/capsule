@@ -26,6 +26,7 @@ function engine(){
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
  const param=new URLSearchParams(location.search).get("study")
  const study=param==="release"
+ const finishStudy=!study&&new URLSearchParams(location.search).has("finish")&&!new URLSearchParams(location.search).has("workbench")
  let flight=null
  const KEY="capsule.press.resin.v1"+(modes.includes(new URLSearchParams(location.search).get("alchemy"))?"."+new URLSearchParams(location.search).get("alchemy"):""),molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
  const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
@@ -33,7 +34,7 @@ function engine(){
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
  function load(){try{let v=JSON.parse(localStorage.getItem(KEY)||"null");if(v?.version===1){casts=Array.isArray(v.casts)?v.casts:[];if(v.draft)drafts=v.draft}}catch{storageOK=false;msg("Local storage could not be read. New casts require storage access.")}}
- function save(nextCasts=casts,nextDraft=drafts){if(study)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
+ function save(nextCasts=casts,nextDraft=drafts){if(study||finishStudy)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
  function persist(){save()}
  function uid(){return "P-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1679616).toString(36).toUpperCase().padStart(4,"0")}
  function rectPath(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -352,6 +353,20 @@ function engine(){
         $("provenance").title=c.version+" / "+(c.renderer||"legacy");
       }
     }
+    if(finishStudy){
+      $("mode").textContent="Finishing lab";
+      $("archive").textContent="Studio";
+      $("serial").textContent="FINISH / STUDY 01";
+      $("info").textContent="Clear resin · Tag / Classic";
+      $("provenance").hidden=true;
+      $("json").hidden=true;
+      $("remove").hidden=true;
+      $("fresh").hidden=true;
+      $("finishNote").textContent=inspector?"Photo only · Sample, not a saved pressing":"Preparing 3D sample";
+      $("polish").disabled=!inspector;
+      $("ring").disabled=!inspector;
+      $("png").disabled=!inspector;
+    }
     queue();
   }
   function render() {
@@ -578,7 +593,7 @@ function engine(){
     n.focus();
   };
   $("archive").onclick = () => {
-    if(study){location.assign(location.pathname);return}
+    if(study||finishStudy){location.assign(location.pathname);return}
     if (view !== "bench") {
       tab("bench");
       return;
@@ -636,11 +651,13 @@ function engine(){
   };
 
   $("fresh").onclick = () => {
+    if(finishStudy)return;
     inlay=false;active=0;recipe=null;drafts = newDraft();
     persist();
     tab("bench");
   };
   $("remove").onclick = () => {
+    if(finishStudy)return;
     if (!confirm("Delete this local pressing?")) return;
     const next = casts.filter((c) => c.id !== current);
     if (save(next)) {
@@ -649,7 +666,7 @@ function engine(){
     }
   };
   $("json").onclick = () =>
-    download(
+    !finishStudy&&download(
       JSON.stringify(currentCast(), null, 2),
       current + ".json",
       "application/json",
@@ -1085,7 +1102,7 @@ function engine(){
     sync();
   });
   window.addEventListener("storage", (e) => {
-    if (!study && e.key === KEY && !flow && !gesture) {
+    if (!study && !finishStudy && e.key === KEY && !flow && !gesture) {
       load();
       if (!currentCast()) tab("bench");
       else sync();
@@ -1123,8 +1140,23 @@ function engine(){
     if(currentCast()?.released)resetStudy()
     else release("accessible")
   }
+  function resetFinishStudy(){
+    const started=1700000000000;
+    const sample={...newDraft(),title:"Surface study",id:"P-FINISH-0015",seed:8731,
+      started,released:null,duration:0,fill:1,layers:[{end:1,pigment:colors[5],pouredAt:started}],renderer:"press-008",version:CURE_VERSION,
+      objects:[["remy",-.12,-.11,1.06,.06,-7],["chain",.07,.15,1.04,.5,-31],["bead",.26,.14,1.02,.94,0]]
+      .map(([kind,x,y,size,depth,rot])=>({kind,x,y,size,depth,rot}))};
+    sample.cureRecipe=makeCureRecipe(sample);
+    const ready=E.snapshot(sample,started);
+    const frozen=freezeRecord(sample,ready);
+    const kept=frozen&&completeRelease(frozen,started+1);
+    if(!kept)throw Error("Finishing sample could not be prepared");
+    casts=[kept];tab("vault",kept.id);
+  }
+  document.body.classList.toggle("finish-study",finishStudy)
   if(study)resetStudy()
-  if(!study){load()
+  else if(finishStudy)resetFinishStudy()
+  if(!study&&!finishStudy){load()
     if(modes.includes(studyMode)){
       if(!localStorage.getItem(KEY)){drafts=newDraft();drafts.fill=1;drafts.layers=[];drafts.duration=0;drafts.seed=8731}
       $("mode").dataset.study=mode
@@ -1143,5 +1175,6 @@ function engine(){
       loading = false;
       msg("Flat preview · 3D unavailable");
       sync();
+      if(finishStudy)$("finishNote").textContent="Finishing requires 3D rendering · Try reloading";
     });
 })();
