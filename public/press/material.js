@@ -1,3 +1,4 @@
+import {deform} from "./research/elastic.mjs";
 import {MoldAtelier} from "./atelier.js";
 import {SupplyLibrary,parseMeshGLB,decode64} from "./supplies/import.js";
 function outline(m,custom) {
@@ -442,23 +443,20 @@ export function createStudio(canvas, queue, E) {
       profile(points, [
         [1.14, -0.26],
         [1.15, -0.23],
-        [1.15, 0.18],
+        ...Array.from({length:14},(_,i)=>[1.15,-.23+.41*(i+1)/14]),
         [1.145, 0.22],
         [1.13, 0.236],
         [1.105, 0.24],
         [1.035, 0.24],
         [1.01, 0.228],
         [1.003, 0.21],
-        [1.003, -0.195],
+        ...Array.from({length:14},(_,i)=>[1.003,.21-.404*(i+1)/14]),
       ]),
       silicone,
     );
     add(
       tray,
-      profile(points, [
-        [1.01, -0.194],
-        [0, -0.194],
-      ]),
+      profile(points, Array.from({length:21},(_,i)=>[1.003*(1-i/20),-.194])),
       base,
     );
     shadow.material.map?.dispose();
@@ -780,7 +778,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, peel },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -797,21 +795,29 @@ export function createStudio(canvas, queue, E) {
     const angle = (light * Math.PI) / 180;
     scene.environmentRotation.z = angle;
     key.position.set(-4 * Math.cos(angle), 4 + 3 * Math.sin(angle), 5);
-    tray.visible = !free || lifting > 0;
-    tray.position.z = -(free ? 1.8 * (1 - lifting) : 0);
-    tray.scale.setScalar(1 + (free ? 0.16 * (1 - lifting) : 0));
-    tray.scale.z*=thicknessScale;
-    const wall=tray.children[0]?.geometry, pos=wall?.getAttribute("position");
-    if(pos&&(peel||wall.userData.deformed)){wall.userData.deformed=!!peel;if(!wall.userData.rest)wall.userData.rest=pos.array.slice();const rest=wall.userData.rest,n=points.length;
-      for(let k=0;k<pos.count;k++){const i=k%n,row=Math.floor(k/n),x=rest[k*3],y=rest[k*3+1],z=rest[k*3+2],r=Math.hypot(x,y)||1,d=peel&&peel.n===n?peel.offset(i,row):0;pos.setXYZ(k,x+d*x/r,y+d*y/r,z-d*.26);}
-      pos.needsUpdate=true;wall.computeVertexNormals();wall.computeBoundingSphere();}
-    body.position.z = free ? 0.22 * lifting : peel?.active>=0?Math.max(0,peel.coverage-.6)*.14:0;
+    const m=motion
+    const retreat=m?.retreat??0
+    tray.visible=!free||!!m&&retreat<1
+    tray.scale.set(1,1,thicknessScale)
+    tray.position.set(0,-2.55*retreat,-1.15*retreat)
+    tray.rotation.x=-.38*retreat
+    for(const [i,child] of tray.children.entries()){
+      if(child.material.side!==T.DoubleSide){child.material.side=T.DoubleSide;child.material.needsUpdate=true}
+      deform(child.geometry,points.length,m,i===1)
+    }
+    body.position.z=(m?.z??0)*thicknessScale
+    body.rotation.set((m?.tilt??0)*Math.sin(m?.grip??0),-(m?.tilt??0)*Math.cos(m?.grip??0),0)
+    if(m){
+      scene.environmentRotation.z+=m.flash*.83+m.load*.12
+      key.intensity=1.45+m.flash*1.7
+    }else key.intensity=1.45
     shadow.scale.set(
       free ? 0.91 * Math.max(0.26, Math.abs(Math.cos(yaw))) : 1,
       free ? 0.91 * Math.max(0.32, Math.abs(Math.cos(pitch))) : 1,
       1,
     );
     shadow.material.opacity = free ? (modern ? 0.37 : 0.49) : 0.74;
+    if(m)shadow.material.opacity=(.74-.37*m.clear)*(1-.46*m.z);
     shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
     bore.material.metalness = modern ? 0.46 : 0.8;
     bore.material.color.setHex(modern ? 0xcac6b9 : 0x908787);
@@ -821,8 +827,9 @@ export function createStudio(canvas, queue, E) {
     base.color.setHex(modern ? 0xded7c7 : 0xc5beb0);
     silicone.color.setHex(modern ? 0x797570 : 0x827e77);
     glass.userData.fields.tag.value = shape === "Tag" ? 1 : 0;
-    pin.visible = shape === "Tag" && !free;
-    pin.scale.y=thicknessScale;pin.position.z=.034*thicknessScale;
+    pin.visible = shape === "Tag" && tray.visible;
+    pin.position.y=.805+tray.position.y;
+    pin.scale.y=thicknessScale;pin.position.z=(.034-.24*(m?.load??0))*thicknessScale+tray.position.z;
     bore.visible = shape === "Tag" && c.fill > 0.01;
     bore.scale.y = modern ? c.fill * 1.04 : c.fill;
     bore.position.z = -0.19 + 0.19 * c.fill;

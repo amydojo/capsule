@@ -1,5 +1,5 @@
 import {freezeRecord,completeRelease} from "./research/release.mjs";
-import {Peel} from "./research/peel.mjs";
+import {Elastic,cues,duration,pose,arm,sound} from "./research/elastic.mjs";
 import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
 import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
 import {MoldAtelier} from "./atelier.js";
@@ -23,13 +23,16 @@ function engine(){
 (function studio(){
  "use strict";
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
+ const param=new URLSearchParams(location.search).get("study")
+ const study=Object.hasOwn(cues,param)
+ let mechanism=study?param:"pop",flight=null
  const KEY="capsule.press.resin.v1",molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
  const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
  function load(){try{let v=JSON.parse(localStorage.getItem(KEY)||"null");if(v?.version===1){casts=Array.isArray(v.casts)?v.casts:[];if(v.draft)drafts=v.draft}}catch{storageOK=false;msg("Local storage could not be read. New casts require storage access.")}}
- function save(nextCasts=casts,nextDraft=drafts){try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
+ function save(nextCasts=casts,nextDraft=drafts){if(study)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
  function persist(){save()}
  function uid(){return "P-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1679616).toString(36).toUpperCase().padStart(4,"0")}
  function rectPath(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -156,12 +159,13 @@ function engine(){
     let c=currentCast();if(releaseBusy||!eligible(c)||(mode==="gesture"&&!peel?.ready))return;
     releaseBusy=true;try{
     c=freeze(c);if(!c)return;
-    const oldPeel=peel,record=completeRelease(c,Date.now());if(!record)return;
+    const grip=peel?.grip??-Math.PI/2,record=completeRelease(c,Date.now());if(!record)return;
     const next=casts.map(x=>x.id===c.id?record:x);
     if(!save(next))return;
-    casts=next;oldPeel?.finish();tab("vault",c.id);peel=oldPeel;
-    demold=reduced?0:performance.now()+900;
-    msg("Released · Kept in Vault");if(mode==="gesture")navigator.vibrate?.(12);
+    casts=next;tab("vault",c.id)
+    flight={mode:mechanism,grip}
+    demold=reduced?0:performance.now()+duration
+    if(mode==="gesture"){sound(mechanism,true);navigator.vibrate?.(10)}
     }finally{releaseBusy=false}
   }
   function download(data, name, type) {
@@ -225,7 +229,7 @@ function engine(){
     sheet = $("sheet"),
     fields = $("fields");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let peel=null,peelPointer=null,peelOrigin=null,releaseBusy=false,peelMode=false;
+  let peel=null,peelPointer=null,releaseBusy=false,peelMode=false;
   let flowBackup,
     zoom = 1,
     until = 0,
@@ -265,14 +269,14 @@ function engine(){
     queue();
   }
   function tab(name, id) {
-    peel=null;peelPointer=null;peelOrigin=null;peelMode=false;
+    peel=null;peelPointer=null;peelMode=false;
     if (flow) stopPour();
     sheet.close();
     selected = -1;
     inspect = false;
     view = name;
     current = id || null;
-    demold = 0;
+    demold = 0;flight=null;
     pull = 0;
     angle = 0;
     gesture = null;
@@ -313,6 +317,16 @@ function engine(){
         el.setAttribute("aria-pressed", el.dataset.dye === drafts.pigment),
       );
     updateFill();
+    $("studies").hidden=!(study||view==="chamber"&&eligible(c))
+
+    if(study){
+      $("archive").textContent="Studio"
+      $("mode").textContent="Demold / 011"
+      $("kept").hidden=true
+      $("again").textContent=c.released?"Demold again":"Release without gesture"
+      $("again").dataset.ready=String(!!c.released)
+      $("cue").textContent=c.released?"Drag to examine":cues[mechanism]
+    }
     if (c) {
       $("serial").textContent = c.id;
       $("record").textContent = c.title;
@@ -333,22 +347,33 @@ function engine(){
       s = view === "bench" ? E.state(0) : (c.demoldSnapshot??E.snapshot(c, Date.now()));
     const now = performance.now(),
       stir = Math.max(0, (until - now) / 1150),
-      lifting = Math.max(0, (demold - now) / 900);
-    if(peel){const before=peel.gap.slice();if(peel.step()&&view==="chamber"){release("gesture");if(view!=="chamber")return}if(peel.active>=0||peel.gap.some((v,i)=>Math.abs(v-before[i])>.0003))queue();}
+      lifting = Math.max(0,(demold-now)/duration);
+    if(peel){
+      if(peel.step(now)&&view==="chamber"){
+        release("gesture")
+        if(view!=="chamber")return
+        peel.end(now)
+      }
+      if(!peel.active&&!peel.tension)peel=null
+      else if(peel.active&&peel.mode==="pop"||!peel.active)queue()
+    }
+    const motion=lifting?pose(flight.mode,1,flight.grip,1-lifting):peel?pose(mechanism,reduced?0:peel.tension,peel.grip):null;
+    const blend=lifting?lifting*lifting*(3-2*lifting):0
+    $("studies").style.setProperty("--tension",String(peel?.tension||0))
     if (stir || lifting) queue();
     if (inspector)
       try {
         inspector.update(c, s, {
-          yaw: yaw + 0.25 * lifting,
-          pitch: pitch - 0.32 * lifting - 0.36 * pull,
+          yaw:yaw+(.12-.24)*blend+(motion?.flash||0)*.075,
+          pitch:pitch+(-.38+.29)*blend,
           free: !!c.released || inspect,
           light: angle,
           pouring: animating && view === "bench",
-          moving: !!gesture || peel?.active>=0 || !!pull,
-          peel,
+          moving: !!gesture || !!motion,
+          motion,
           stir,
           lifting,
-          scale: zoom + 0.08 * pull,
+          scale:zoom-.14*blend,
         });
       } catch (e) {
         console.error(e);
@@ -367,14 +392,17 @@ function engine(){
   function updateClock(c,s){
       last=c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60));
       const ready = eligible(c);
-      if(ready&&!peelMode){peelMode=true;touches.clear();gesture=null;zoom=0.88;yaw=.12;pitch=-.12;queue()}
+      if(ready&&!peelMode){peelMode=true;touches.clear();gesture=null;zoom=.86;yaw=.12;pitch=-.38;queue()}
+      $("studies").hidden=!ready
       $("home").hidden=ready;
+      if(study){$("cue").textContent=inspector?cues[mechanism]:"Preparing specimen"}
+
       $("release").disabled = !ready;
       $("release").textContent = ready ? "Release without gesture" : "Curing";
       document.querySelector("progress").hidden=ready;
       document.querySelector("progress").value = s.f;
       $("info").textContent =
-        ready?(inspector?"Grip the silicone rim and peel outward.":"Ready · Use accessible release"):(s.model===CURE_VERSION ? remaining(c)+" · "+s.phase+" · "+Math.round(s.temperature)+"°C" : remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion");
+        ready?(inspector?cues[mechanism]:"Ready · Use accessible release"):(s.model===CURE_VERSION ? remaining(c)+" · "+s.phase+" · "+Math.round(s.temperature)+"°C" : remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion");
   }
   function change() {
     persist();
@@ -530,6 +558,7 @@ function engine(){
     n.focus();
   };
   $("archive").onclick = () => {
+    if(study){location.assign(location.pathname);return}
     if (view !== "bench") {
       tab("bench");
       return;
@@ -849,12 +878,13 @@ function engine(){
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault();
       if(peelPointer!==null||!inspector)return;
-      const p=inspector.peelPointer(e);if(!p)return;
-      const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);
-      if(!candidate.begin(p.x,p.y)){msg("Start near the silicone edge");return}
-      if(!freeze(currentCast())){candidate.end();return}
-      peel=candidate;peelOrigin=p;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return;
+      const p=inspector.peelPointer(e);if(!p)return
+      if(!freeze(currentCast()))return
+      arm();sound(mechanism,false)
+      peel=new Elastic(mechanism,e.clientX,e.clientY,surface.clientWidth,p,performance.now())
+      peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return
     }
+    if(demold>performance.now())demold=0
     if(peelPointer!==null)return;
     if (touches.size === 2 || flow || delivery) return;
     surface.setPointerCapture(e.pointerId);
@@ -886,7 +916,11 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
-    if(view==="chamber"&&eligible(currentCast())){e.preventDefault();if(e.pointerId===peelPointer&&peelOrigin){const p=inspector?.peelPointer(e);if(p){peel.move(p.x+(p.x-peelOrigin.x)*1.4,p.y+(p.y-peelOrigin.y)*1.4);queue()}}return}
+    if(view==="chamber"&&eligible(currentCast())){
+      e.preventDefault()
+      if(e.pointerId===peelPointer&&peel){peel.move(e.clientX,e.clientY);queue()}
+      return
+    }
     if (!touches.has(e.pointerId) || !gesture) return;
     const a = gesture,
       o = a.o;
@@ -916,7 +950,14 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
-        if(e.pointerId===peelPointer){peel?.end();peelPointer=null;peelOrigin=null;queue();return}
+        if(e.pointerId===peelPointer&&peel){
+          const now=performance.now()
+          if(e.type==="pointerup"){
+            peel.move(e.clientX,e.clientY)
+            if(peel.step(now))release("gesture")
+          }
+          peel?.end(now);peelPointer=null;queue();return
+        }
         if(view==="chamber"&&eligible(currentCast()))return;
         if (!touches.delete(e.pointerId)) return;
         if (!touches.size) {
@@ -935,7 +976,7 @@ function engine(){
     sync();
   });
   window.addEventListener("storage", (e) => {
-    if (e.key === KEY && !flow && !gesture) {
+    if (!study && e.key === KEY && !flow && !gesture) {
       load();
       if (!currentCast()) tab("bench");
       else sync();
@@ -951,8 +992,30 @@ function engine(){
       updateClock(c,s);
     }
   }, 1000);
-  load();
-  tab("bench");
+  function choose(next){
+    mechanism=next
+    for(const b of document.querySelectorAll("[data-study]"))b.setAttribute("aria-pressed",b.dataset.study===next)
+    if(!study){peel=null;peelPointer=null;queue();return}
+    const sample={...newDraft(),title:"Keepsake No. 11",id:"P-STUDY-0011",seed:8731,
+      started:1700000000000,released:null,duration:0,fill:1,layers:[],renderer:"press-008",version:CURE_VERSION,
+      objects:[["remy",-.12,-.11,1.29,.06,-7],["chain",.09,.15,1.44,.5,-31],["bead",.26,.14,1.16,.94,0]]
+      .map(([kind,x,y,size,depth,rot])=>({kind,x,y,size,depth,rot}))}
+    sample.cureRecipe=makeCureRecipe(sample)
+    casts=[sample]
+    tab("chamber",sample.id);updateClock(sample,E.snapshot(sample,Date.now()))
+    history.replaceState(null,"","?study="+next)
+  }
+  document.body.classList.toggle("study",study)
+  for(const b of document.querySelectorAll("[data-study]"))b.onclick=()=>choose(b.dataset.study)
+  // Keep one stable hit target across the touch and its synthesized click.
+  $("again").onclick=()=>{
+    if(!study)return
+    if(currentCast()?.released)choose(mechanism)
+    else release("accessible")
+  }
+  choose(mechanism)
+  if(!study){load();tab("bench")}
+
   import("./material.js")
     .then(({ createStudio }) => {
       inspector = createStudio(oc, queue, E);
