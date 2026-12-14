@@ -802,7 +802,7 @@ export function createStudio(canvas, queue, E) {
     tray.scale.setScalar(1 + (free ? 0.16 * (1 - lifting) : 0));
     tray.scale.z*=thicknessScale;
     const wall=tray.children[0]?.geometry, pos=wall?.getAttribute("position");
-    if(pos){if(!wall.userData.rest)wall.userData.rest=pos.array.slice();const rest=wall.userData.rest,n=points.length;
+    if(pos&&(peel||wall.userData.deformed)){wall.userData.deformed=!!peel;if(!wall.userData.rest)wall.userData.rest=pos.array.slice();const rest=wall.userData.rest,n=points.length;
       for(let k=0;k<pos.count;k++){const i=k%n,row=Math.floor(k/n),x=rest[k*3],y=rest[k*3+1],z=rest[k*3+2],r=Math.hypot(x,y)||1,d=peel&&peel.n===n?peel.offset(i,row):0;pos.setXYZ(k,x+d*x/r,y+d*y/r,z-d*.26);}
       pos.needsUpdate=true;wall.computeVertexNormals();wall.computeBoundingSphere();}
     body.position.z = free ? 0.22 * lifting : peel?.active>=0?Math.max(0,peel.coverage-.6)*.14:0;
