@@ -860,11 +860,11 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
-    const width = canvas.dataset.photo==="yes" ? 1040 : fast && c.alchemy ? 264 : fast ? 390 : 780;
+    const width = portrait || (canvas.dataset.photo==="yes" ? 1040 : fast && c.alchemy ? 264 : fast ? 390 : 780);
     if (canvas.width !== width)
       renderer.setSize(width, (width * 540) / 520, false);
     if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
@@ -903,7 +903,7 @@ export function createStudio(canvas, queue, E) {
       1,
     );
     shadow.material.opacity = free ? (modern ? 0.37 : 0.49) : 0.74;
-    if(exhibitionMode)shadow.material.opacity=exhibition==="conservation"?.18:.27;
+    if(exhibitionMode)shadow.material.opacity=exhibition==="conservation"?.18:.145;
     if(m)shadow.material.opacity=(.74-.37*m.clear)*(1-.46*m.z);
     shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
     bore.material.metalness = modern ? 0.46 : 0.8;

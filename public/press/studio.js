@@ -31,12 +31,21 @@ function engine(){
  const vaultStudy=["empty","single","collection"].includes(new URLSearchParams(location.search).get("vaultStudy"))&&!study&&!finishStudy?new URLSearchParams(location.search).get("vaultStudy"):null;
  let flight=null
  const KEY="capsule.press.resin.v1"+(modes.includes(new URLSearchParams(location.search).get("alchemy"))?"."+new URLSearchParams(location.search).get("alchemy"):""),molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
+ const journal=KEY+".vault-import.021";
+ function restoreImport(){
+   const raw=localStorage.getItem(journal);if(!raw)return;
+   const {meta,display}=JSON.parse(raw);
+   for(const [key,value] of [[KEY+".curation.018",meta],[KEY+".exhibition.021",display]])value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
+   localStorage.removeItem(journal)
+ }
+ let blocked=false;
+ if(!vaultStudy&&!study&&!finishStudy)try{restoreImport()}catch{blocked=true}
  const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
  function load(){try{let v=JSON.parse(localStorage.getItem(KEY)||"null");if(v?.version===1){casts=Array.isArray(v.casts)?v.casts:[];if(v.draft)drafts=v.draft}}catch{storageOK=false;msg("Local storage could not be read. New casts require storage access.")}}
- function save(nextCasts=casts,nextDraft=drafts){if(study||finishStudy||vaultStudy)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
+ function save(nextCasts=casts,nextDraft=drafts){if(blocked)return false;if(study||finishStudy||vaultStudy)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
  function persist(){save()}
  function uid(){return "P-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1679616).toString(36).toUpperCase().padStart(4,"0")}
  function rectPath(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -648,12 +657,20 @@ function engine(){
   const directions=["A","B","C"], requestedDirection=new URLSearchParams(location.search).get("exhibition");
   const independent=directions.includes(requestedDirection);
   let direction=independent?requestedDirection:"C",encounterPhoto=null,soloIndex=0,soloPose=0,soloMacro=false,arranging=false,cabinetDark=true,arrangeKey=null;
-  const legacyDisplayKey=KEY+".exhibition.019",displayKey=independent?legacyDisplayKey:KEY+".exhibition.020";
-  let exhibitions={active:"Private collection",layouts:{"Private collection":{dark:true,positions:{}}}},returnScroll=0,encounterEntries=[],encounterIndex=0,encounterOrigin=null,encounterFromLive=false;
+  const legacyDisplayKey=KEY+".exhibition.019",displayKey=independent?legacyDisplayKey:KEY+".exhibition.021";
+  const darkDefault=["luminance","gravity"].includes(new URLSearchParams(location.search).get("study"));let exhibitions={active:"Private collection",layouts:{"Private collection":{dark:darkDefault,positions:{}}}},returnScroll=0,encounterEntries=[],encounterIndex=0,encounterOrigin=null,encounterFromLive=false;
   function checkedExhibitions(raw,allowed=null){
     if(!raw||typeof raw!=="object"||Array.isArray(raw)||!raw.layouts||typeof raw.layouts!=="object"||Array.isArray(raw.layouts))throw Error("Invalid exhibitions");
     const layouts=Object.create(null),names=Object.keys(raw.layouts);if(!names.length||names.length>20)throw Error("Exhibition limit exceeded");
-    for(const name of names){if(!name.trim()||name.length>80||["__proto__","constructor","prototype"].includes(name))throw Error("Invalid exhibition name");const l=raw.layouts[name];if(!l||typeof l.dark!=="boolean"||!l.positions||typeof l.positions!=="object"||Array.isArray(l.positions)||Object.keys(l.positions).length>30)throw Error("Invalid arrangement");const positions=Object.create(null);for(const [k,p] of Object.entries(l.positions)){if(allowed&&!allowed.has(k))continue;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.w)||!Number.isInteger(p.pose)||p.x<20||p.x>80||p.y<32||p.y>68||p.w<24||p.w>76||p.pose<0||p.pose>2)throw Error("Invalid position");positions[k]={x:p.x,y:p.y,w:p.w,pose:p.pose};}layouts[name]={dark:l.dark,positions};}
+    for(const name of names){if(!name.trim()||name.length>80||["__proto__","constructor","prototype"].includes(name))throw Error("Invalid exhibition name");const l=raw.layouts[name];if(!l||typeof l.dark!=="boolean"||!l.positions||typeof l.positions!=="object"||Array.isArray(l.positions)||Object.keys(l.positions).length>30)throw Error("Invalid arrangement");const positions=Object.create(null);for(const [k,p] of Object.entries(l.positions)){if(allowed&&!allowed.has(k))throw Error("Unknown arrangement identity");
+      if(p?.field===true){
+        if(![p.x,p.y,p.w,p.r].every(Number.isFinite)||p.x<8||p.x>92||p.y<10||p.y>1400||p.w<22||p.w>110||Math.abs(p.r)>360||![0,1,2].includes(p.pose))throw Error("Invalid field position");
+        positions[k]={field:true,x:p.x,y:p.y,w:p.w,r:p.r,pose:p.pose};continue;
+      }if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.w)||!Number.isInteger(p.pose)||p.x<20||p.x>80||p.y<32||p.y>68||p.w<24||p.w>76||p.pose<0||p.pose>2)throw Error("Invalid position");positions[k]={x:p.x,y:p.y,w:p.w,pose:p.pose};}layouts[name]={dark:l.dark,positions};
+      if(l.members!==undefined){
+        if(!Array.isArray(l.members)||l.members.length>30||new Set(l.members).size!==l.members.length||l.members.some(k=>typeof k!=="string"||allowed&&!allowed.has(k)))throw Error("Invalid membership");
+        layouts[name].members=[...l.members];
+      }}
     if(!Object.hasOwn(layouts,raw.active))throw Error("Unknown active exhibition");return {active:raw.active,layouts};
   }
   function useExhibitions(v){exhibitions=v;arrangement=v.layouts[v.active].positions;cabinetDark=v.layouts[v.active].dark;}
@@ -662,7 +679,7 @@ function engine(){
   function newExhibition(){const name=prompt("Name this exhibition","Exhibition "+(Object.keys(exhibitions.layouts).length+1))?.trim();if(!name)return;if(Object.hasOwn(exhibitions.layouts,name)){vaultNotice("An exhibition already has that name");return}if(keepExhibitions({active:name,layouts:{...exhibitions.layouts,[name]:clone(exhibitions.layouts[exhibitions.active])}})){arrangeKey=null;returnScroll=0;catalogue()}}
   function updateExhibition(patch){return keepExhibitions({...exhibitions,layouts:{...exhibitions.layouts,[exhibitions.active]:{...exhibitions.layouts[exhibitions.active],...patch}}})}
   let arrangement=Object.create(null);
-  try{if(!vaultStudy){const x=JSON.parse(localStorage.getItem(displayKey)||"null");if(independent){if(x&&typeof x==="object"&&!Array.isArray(x))arrangement=Object.assign(Object.create(null),x)}else if(x)useExhibitions(checkedExhibitions(x));else{const old=JSON.parse(localStorage.getItem(legacyDisplayKey)||"{}");useExhibitions(checkedExhibitions({active:"Private collection",layouts:{"Private collection":{dark:true,positions:old}}}));}}}catch{}
+  try{if(!vaultStudy){const x=JSON.parse(localStorage.getItem(displayKey)||(!independent&&localStorage.getItem(KEY+".exhibition.020"))||"null");if(independent){if(x&&typeof x==="object"&&!Array.isArray(x))arrangement=Object.assign(Object.create(null),x)}else if(x)useExhibitions(checkedExhibitions(x));else{const old=JSON.parse(localStorage.getItem(legacyDisplayKey)||"{}");useExhibitions(checkedExhibitions({active:"Private collection",layouts:{"Private collection":{dark:Object.keys(old).length>0||darkDefault,positions:old}}}));}}}catch{}
   const exhibition=document.createElement("section");
   exhibition.id="exhibition";exhibition.hidden=true;exhibition.setAttribute("aria-label","Private collection");document.body.append(exhibition);
   const museumHeader=document.createElement("header");museumHeader.className="museum-header";exhibition.append(museumHeader);
@@ -677,7 +694,7 @@ function engine(){
   const vaultStyle=document.createElement("style");
   vaultStyle.textContent=`
   #exhibition[hidden]{display:none!important}
-  body.exhibiting{overflow:hidden}
+  body.exhibiting{overflow:hidden}body.exhibiting main[inert]{visibility:hidden}
   #exhibition{--paper:#f0eae0;--ink:#252422;--accent:#92372f;position:fixed;inset:0;z-index:100;overflow:auto;overscroll-behavior:contain;background:var(--paper);color:var(--ink);font:13px/1.5 system-ui,-apple-system,sans-serif;padding:0 max(18px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));box-sizing:border-box}
   #exhibition[data-direction=C][data-dark=true]{--paper:#252422;--ink:#f0eae0;--accent:#e8a398}
   #exhibition .museum-header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;background:var(--paper);padding:max(10px,env(safe-area-inset-top)) 0 8px;height:auto;min-height:44px;box-sizing:content-box;border:0;box-shadow:none}
@@ -777,7 +794,13 @@ function engine(){
   function matte(canvas){
     const g=canvas.getContext("2d"),w=canvas.width,h=canvas.height,d=g.getImageData(0,0,w,h),p=d.data,n=w*h;
     const rgb=[p[0],p[1],p[2]],seen=new Uint8Array(n),q=new Int32Array(n);let head=0,tail=0;
-    const visit=i=>{if(i<0||i>=n||seen[i])return;seen[i]=1;const j=i*4,delta=Math.max(...rgb.map((v,k)=>Math.abs(v-p[j+k])));if(delta<=6){q[tail++]=i;p[j+3]=0}};
+    const visit=i=>{if(i<0||i>=n||seen[i])return;seen[i]=1;const j=i*4,delta=Math.max(...rgb.map((v,k)=>Math.abs(v-p[j+k])));if(delta<=13){
+        q[tail++]=i;
+        // Unmix against this exposure's measured background. Keep antialiased shadow falloff.
+        const alpha=delta/13;
+        if(alpha)for(let k=0;k<3;k++)p[j+k]=rgb[k]+(p[j+k]-rgb[k])/alpha;
+        p[j+3]=255*alpha;
+      }};
     for(let x=0;x<w;x++){visit(x);visit((h-1)*w+x)}for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1)}
     while(head<tail){const i=q[head++],x=i%w;if(x>0)visit(i-1);if(x<w-1)visit(i+1);visit(i-w);visit(i+w)}
     g.putImageData(d,0,0);return canvas;
@@ -785,7 +808,7 @@ function engine(){
   const poses=[{yaw:.24,pitch:-.29,light:0},{yaw:-.48,pitch:-.18,light:28},{yaw:.68,pitch:-.37,light:-24}];
   function shot(env="porcelain",pose=0,macro=false){return {...poses[pose%poses.length],env,scale:macro?1.35:.94}}
   async function portraitFor(c,k,plate,epoch,opt=shot()){
-    const cacheKey="exhibition-019-v1:"+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+    const cacheKey="exhibition-021-v2:"+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
     const cached=await cachePortrait(cacheKey);
     if(epoch!==catalogueEpoch||!vaultIsOpen())return;
     if(cached instanceof Blob){portraitImage(plate,cached);return}
@@ -797,12 +820,12 @@ function engine(){
       let ready=false;
       for(let j=0;j<24;j++){
         if(epoch!==catalogueEpoch||!vaultIsOpen()||!inspector)return;
-        inspector.update(c,s,{yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale});
+        inspector.update(c,s,{portrait:opt.scale>1?780:442,yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale});
         if(inspector.portraitReady(c)){ready=true;break}
         await new Promise(r=>setTimeout(r,120));
       }
       if(!ready){plate.textContent="Source image not ready";return}
-      const thumb=document.createElement("canvas");thumb.width=520;thumb.height=Math.round(520*oc.height/oc.width);
+      const thumb=document.createElement("canvas");thumb.width=oc.width;thumb.height=Math.round(oc.width*oc.height/oc.width);
       thumb.getContext("2d").drawImage(oc,0,0,thumb.width,thumb.height);matte(thumb);
       const blob=await new Promise(r=>thumb.toBlob(r,"image/webp",.92));
       if(!blob)throw Error("Portrait encoding failed");
@@ -840,8 +863,243 @@ function engine(){
     const actions=V("div","solo-rail",null);vbutton("Another angle",()=>{soloPose=(soloPose+1)%3;encounter()},actions);vbutton(soloMacro?"Whole object":"Macro",()=>{soloMacro=!soloMacro;encounter()},actions);vbutton("Folio",()=>folio(c),actions);
     const origin=encounterOrigin;encounterOrigin=null;await portraitFor(c,k,photo,epoch,opt);if(epoch!==catalogueEpoch)return;if(origin&&!reduced&&photo.animate){const target=photo.getBoundingClientRect();if(target.width&&origin.width)photo.animate([{transform:"translate("+(origin.left+origin.width/2-target.left-target.width/2)+"px,"+(origin.top+origin.height/2-target.top-target.height/2)+"px) scale("+Math.min(1,origin.width/target.width)+")",opacity:.65},{transform:"none",opacity:1}],{duration:420,easing:"cubic-bezier(.2,.8,.2,1)"})}
   }
+  async function collectionField(entries,epoch,restore,activeCasts){
+    V("style","",`
+    #exhibition:has(.composition){padding:0;overflow-x:hidden;scrollbar-width:none}
+    #exhibition:has(.composition) .museum-header{padding:6px 21px;z-index:100}
+    #exhibition .composition{position:relative;width:min(100%,68dvh);margin:auto;isolation:isolate}
+    #exhibition .relic{position:absolute;display:block;translate:-50% -50%;touch-action:pan-y;transition:opacity .35s;min-width:0}
+    #exhibition .relic:active{scale:.983}
+    #exhibition .composition.edit .relic{touch-action:none}
+    #exhibition .relic.selected{z-index:40;outline:1px dashed color-mix(in srgb,var(--accent) 40%, transparent);outline-offset:-8px}
+    #exhibition .composition.away .relic{opacity:.022}
+    #exhibition .relic.lifted{opacity:0!important}
+    #exhibition .relic img{filter:none}
+    #exhibition .dock,#exhibition .focusbar{position:sticky;bottom:0;background:var(--paper);padding:4px 20px max(12px,env(safe-area-inset-bottom));z-index:50}
+    #exhibition .curation-row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+    #exhibition .curation-row button{font:12px system-ui;min-width:32px}
+    #exhibition .curation-row button:first-child{color:var(--accent)}
+    #exhibition .curation-row select{max-width:48vw;color:inherit;background:var(--paper);border:none;font:inherit;height:44px}
+    #exhibition .flight{position:fixed;inset:56px 0 0;z-index:80;touch-action:none;overflow:hidden}
+    #exhibition .flight .vault-photo{position:fixed;top:0;left:0;pointer-events:none;transform-origin:center;will-change:transform;display:block}
+    #exhibition .flight canvas{width:100%;height:100%}
+    #exhibition .focusbar{position:absolute;bottom:5%;left:0;right:0;max-width:560px;margin:auto;background:none;text-align:center}
+    #exhibition .focusbar h2{font:normal clamp(24px,6vw,38px)/1.07 Georgia;letter-spacing:-.047em;margin:8px auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    #exhibition .focusbar p{max-height:3em;overflow:auto}
+    #exhibition .vault-status:not(:empty){position:fixed;top:52px;background:var(--paper);z-index:120;padding:12px 20px;pointer-events:none}
+    #exhibition .index{max-height:44dvh;overflow:auto}
+    #exhibition .index button{display:block;width:100%;text-align:left}
+    `);
+    const studyName=new URLSearchParams(location.search).get("study"),gravity=studyName==="gravity",lum=studyName==="luminance",aff=studyName==="affection";
+    // A cancelled pan can suppress the next compatibility click on mobile.
+    let contact,consumed;
+    if(exhibition.guard)exhibition.removeEventListener("click",exhibition.guard,true);
+    exhibition.guard=e=>{
+      if(e.isTrusted&&e.detail&&consumed?.b===e.target.closest("button")&&performance.now()-consumed.t<550){e.stopImmediatePropagation();e.preventDefault()}
+    };
+    exhibition.addEventListener("click",exhibition.guard,true);
+    exhibition.onpointerdown=e=>{
+      const button=e.target.closest("button");
+      contact=e.pointerType==="touch"&&button&&!button.classList.contains("relic")?{button,id:e.pointerId,x:e.clientX,y:e.clientY}:null
+    };
+    exhibition.onpointercancel=()=>contact=null;
+    exhibition.onpointerup=e=>{
+      const c=contact;contact=null;
+      if(!c||c.id!==e.pointerId||Math.hypot(e.clientX-c.x,e.clientY-c.y)>9||!c.button.isConnected)return;
+      consumed={b:c.button,t:performance.now()};c.button.click()
+    };
+    const layout=exhibitions.layouts[exhibitions.active],env=cabinetDark?"conservation":"porcelain";
+    const field=V("div","composition"),dock=V("div","dock");
+    const labelOf=e=>e.m.name||e.c.title;
+    let editing=false,selected,focus=null,live=false,priority=null,history=[],draft=clone(layout),jobs=[],nodes=[],points=new Map(),gesture;
+    const pattern=gravity?[[39,38,87,-8],[76,79,50,12],[25,104,53,-10],[61,142,73,8],[19,166,42,-10]]:
+      aff?[[38,46,77,0],[76,28,44,-6],[67,87,61,5],[23,121,45,0],[64,151,76,-5]]:
+      [[34,37,85,-12],[77,62,51,15],[24,91,51,-18],[64,125,lum?88:73,8],[19,151,45,-13]];
+    function place(n){
+      let {x,y,w,r}=n.pos;
+      Object.assign(n.b.style,{left:x+"%",top:y/100*field.clientWidth+"px",width:w+"%",rotate:r+"deg"});
+    }
+    function height(){
+      field.style.height=Math.max(innerHeight-(editing?176:120),...nodes.filter(n=>!n.b.hidden).map(n=>(n.pos.y+n.pos.w*.43)*field.clientWidth/100))+"px";
+    }
+    function render(){
+      points.clear();gesture=null;field.replaceChildren();nodes=[];jobs=[];
+      field.classList.toggle("edit",editing);
+      for(const e of entries){
+        if(!editing&&draft.members&&!draft.members.includes(e.k))continue;
+        const i=nodes.length,[a,h,w,r]=pattern[i%5],v=draft.positions[e.k];
+        const pos=v?.field?{...v}:v?{field:true,x:v.x,y:Math.floor(i/2)*72+v.y*.72,w:v.w,r:0,pose:v.pose}:
+          {field:true,x:entries.length===1?50:Math.floor(i/5)%2?100-a:a,y:entries.length===1?76:h+Math.floor(i/5)*182,w:entries.length===1?96:w,r:entries.length===1?0:r,pose:[0,1,2,0,1][i%5]};
+        const b=vbutton("",()=>editing?select(n):lift(n),field);b.className="relic";b.setAttribute("aria-label",labelOf(e));
+        const photo=V("div","vault-photo",null,b);V("small","",labelOf(e),photo);
+        const n={...e,b,photo,pos,opt:shot(env,pos.pose)};
+        if(lum)n.opt.light+=24;
+        nodes.push(n);place(n);jobs.push(n);
+        b.hidden=!!draft.members&&!draft.members.includes(n.k);
+        b.onpointerdown=ev=>start(ev,n);b.onpointermove=move;b.onpointercancel=cancel;b.onpointerup=end;
+      }
+      if(!nodes.length)V("h2","object-name","Room for something meaningful.",field);
+      height();controls();
+    }
+    function line(){return V("div","curation-row",null,dock)}
+    function controls(){
+      dock.replaceChildren();const row=line();
+      if(!editing){
+        const title=vbutton(exhibitions.active+"   ·   "+String(nodes.length).padStart(2,"0"),()=>{
+          const old=dock.querySelector(".index");if(old){old.remove();return}
+          const list=V("div","index",null,dock);
+          for(const n of nodes)vbutton(labelOf(n),()=>{list.remove();n.b.scrollIntoView({block:"center"});lift(n)},list);
+          for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),list);
+          for(const name of Object.keys(exhibitions.layouts))if(name!==exhibitions.active)vbutton(name,()=>chooseExhibition(name),list);
+          vbutton("New exhibition",newExhibition,list);
+          vbutton(cabinetDark?"Porcelain light":"Conservation light",()=>{if(updateExhibition({dark:!cabinetDark}))catalogue({restore:true})},list);
+          vbutton("Export collection",exportCollection,list);
+          if(!vaultStudy)vbutton("Import collection",()=>archiveFile.click(),list);
+        },row);title.style.cssText="font:20px Georgia;letter-spacing:-.04em;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+        if(entries.length)vbutton("Arrange",()=>{editing=true;selected=nodes[0]?.k||entries[0].k;render()},row);
+        return;
+      }
+      const n=nodes.find(n=>n.k===selected)||nodes[0];
+      n.b.classList.add("selected");
+      const pick=V("select","",null,row);pick.setAttribute("aria-label","Select artifact");
+      for(const o of nodes){const option=V("option","",labelOf(o),pick);option.value=o.k;option.selected=o===n}
+      pick.onchange=()=>{select(nodes.find(o=>o.k===pick.value));nodes.find(o=>o.k===selected).b.scrollIntoView({block:"center"})};
+      vbutton(n.b.hidden?"Include":"Exclude",()=>{remember();draft.members=nodes.filter(o=>o===n?o.b.hidden:!o.b.hidden).map(o=>o.k);render()},row);
+      vbutton("Undo",()=>{if(history.length){draft=history.pop();render()}},row);
+      const adjust=line();
+      for(const [t,key,d,name] of [["←","x",-3,"Left"],["→","x",3,"Right"],["↑","y",-3,"Up"],["↓","y",3,"Down"],["−","w",-5,"Smaller"],["+","w",5,"Larger"],["↻","r",15,"Rotate"]]){
+        vbutton(t,()=>{remember();apply(n,{...n.pos,[key]:n.pos[key]+d})},adjust).setAttribute("aria-label",name);
+      }
+      const actions=line();vbutton("Cancel",()=>catalogue({restore:true}),actions);
+      vbutton("Done",()=>{if(updateExhibition(draft))catalogue({restore:true})},actions);
+    }
+    function select(n){selected=n.k;nodes.forEach(o=>o.b.classList.toggle("selected",o===n));controls()}
+    function remember(){history.push(clone(draft));if(history.length>60)history.shift()}
+    function apply(n,p){
+      p.x=E.clamp(p.x,8,92);p.y=E.clamp(p.y,10,1400);p.w=E.clamp(p.w,22,110);p.r%=360;
+      draft.positions[n.k]=n.pos=p;place(n);height()
+    }
+    function vector(){
+      const [a,b=a]=points.values(),x=b.clientX-a.clientX,y=b.clientY-a.clientY;
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,len:Math.hypot(x,y),angle:Math.atan2(y,x)}
+    }
+    function start(e,n){
+      if(!editing||points.size>=2||gesture&&gesture.n!==n)return;
+      if(!gesture){select(n);remember()}
+      n.b.setPointerCapture(e.pointerId);points.set(e.pointerId,e);gesture={n,base:vector(),p:{...n.pos}}
+    }
+    function move(e){
+      if(!points.has(e.pointerId))return;
+      points.set(e.pointerId,e);const {base,p,n}=gesture,v=vector(),s=100/field.clientWidth,x=p.x+(v.x-base.x)*s;
+      apply(n,{...p,x:Math.abs(x-50)<1?50:x,y:p.y+(v.y-base.y)*s,w:base.len?p.w*v.len/base.len:p.w,r:p.r+(v.angle-base.angle)*180/Math.PI})
+    }
+    function end(e){if(!points.delete(e.pointerId))return;if(points.size){gesture.base=vector();gesture.p={...gesture.n.pos}}else gesture=null}
+    function cancel(){if(gesture){draft=history.pop();render()}}
+    function lift(first){
+      if(focus||editing)return;
+      let index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0;
+      focus=V("div","flight");const footer=V("div","focusbar",null,focus);
+      exhibition.style.overflow="hidden";field.classList.add("away");dock.style.visibility="hidden";field.inert=dock.inert=true;
+      museumBack.textContent="‹ Collection";const oldBack=museumBack.onclick;
+      const size=Math.min(innerWidth*1.04,innerHeight*.56,640),y=innerHeight*.43-size*.52,x=(innerWidth-size)/2;
+      const plates=new Map();
+      function source(n){const b=n.b.getBoundingClientRect(),w=field.clientWidth*n.pos.w/100;return `translate(${b.left+b.width/2-size/2}px,${b.top+b.height/2-size*.51923}px) scale(${w/size}) rotate(${n.pos.r}deg)`}
+      function locate(n,offset){
+        let plate=plates.get(n);
+        if(!plate){
+          plate=n.photo.cloneNode(true);focus.prepend(plate);plates.set(n,plate);plate.style.width=size+"px";plate.style.transform=source(n);
+          if(!n.photo.querySelector("img")){
+            const watcher=new MutationObserver(()=>{plate.replaceChildren(...[...n.photo.childNodes].map(v=>v.cloneNode(true)));watcher.disconnect()});watcher.observe(n.photo,{childList:true});
+          }
+          plate.getBoundingClientRect()
+        }
+        plate.style.transition=drag||reduced?"none":`transform ${gravity?640:460}ms cubic-bezier(.22,.76,.18,1),opacity .32s`;
+        plate.style.transform=`translate(${x+offset}px,${y}px) rotate(${n.pos.r}deg)`;
+        plate.style.opacity=n===current?1:.38;
+      }
+      function positionAll(dx=0){
+        priority=current;
+        const visible=new Set([current]);
+        locate(current,dx);
+        for(const side of [-1,1]){
+          const n=nodes[index+side];if(!n)continue;visible.add(n);locate(n,dx+side*(innerWidth*.5+size*.36))
+        }
+        for(const [n,p] of plates)if(!visible.has(n)){p.remove();plates.delete(n)}
+      }
+      function resetLive(){
+        cancelAnimationFrame(frame);live=macro=false;
+        plates.get(current)?.querySelector("canvas")?.remove();
+        const im=plates.get(current)?.querySelector("img");if(im)im.hidden=false;
+      }
+      function draw(){
+        if(!focus||!live||epoch!==catalogueEpoch)return;
+        const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
+        inspector.update(c,s,{...opt,...rotation,portrait:macro&&!drag?1040:undefined,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
+        const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
+        canvas.style.transform=macro?"scale(1.84)":"";canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0);matte(canvas);plate.querySelector("img").hidden=true;
+      }
+      function examine(detail){
+        if(!inspector||!current.photo.querySelector("img")){vaultNotice("Preparing portrait");return}
+        if(!live)rotation={yaw:current.opt.yaw,pitch:current.opt.pitch};
+        live=true;macro=detail;draw();caption()
+      }
+      function caption(){
+        footer.replaceChildren();footer.style.background=macro?"var(--paper)":"none";V("span","vault-kicker",String(index+1).padStart(2,"0")+"   /   "+String(nodes.length).padStart(2,"0"),footer);
+        V("h2","",labelOf(current),footer);
+        if(current.m.note)V("p","",current.m.note,footer);
+        const actions=V("div","curation-row",null,footer);
+        if(!live&&index)vbutton("‹",()=>step(-1),actions).setAttribute("aria-label","Previous");
+        vbutton(live?"Browse":"Rotate",()=>{if(live){resetLive();caption()}else examine(false)},actions);
+        vbutton(macro?"Whole":"Macro",()=>examine(!macro),actions);
+        vbutton("Folio",()=>{leave(true);folio(current.c)},actions);
+        if(!live&&index<nodes.length-1)vbutton("›",()=>step(1),actions).setAttribute("aria-label","Next")
+      }
+      function step(d){
+        current.b.classList.remove("lifted");index=E.clamp(index+d,0,nodes.length-1);current=nodes[index];current.b.classList.add("lifted");positionAll();caption()
+      }
+      function leave(immediate=false){
+        if(!focus)return;
+        drag=null;resetLive();const layer=focus;focus=null;museumBack.onclick=oldBack;museumBack.textContent="‹ Studio";
+        exhibition.style.overflow="";dock.style.visibility="";field.inert=dock.inert=false;field.classList.remove("away");
+        const rect=current.b.getBoundingClientRect();if(rect.top>innerHeight-90||rect.bottom<65)current.b.scrollIntoView({block:"center",behavior:"instant"});
+        for(const [n,p] of plates)if(n!==current)p.remove();
+        footer.remove();layer.style.pointerEvents="none";
+        const plate=plates.get(current);plate.style.transition="transform .43s cubic-bezier(.32,0,.15,1)";plate.style.transform=source(current);
+        const finish=()=>{layer.remove();if(!focus||current!==priority)current.b.classList.remove("lifted")};
+        if(immediate||reduced)finish();else setTimeout(finish,440)
+      }
+      museumBack.onclick=()=>leave();
+      focus.onpointerdown=e=>{
+        if(footer.contains(e.target)||drag)return;
+        focus.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,last:e.clientX,v:0,...rotation}
+      };
+      focus.onpointermove=e=>{
+        if(e.pointerId!==drag?.id)return;
+        const dx=e.clientX-drag.x;
+        drag.v=(e.clientX-drag.last)/Math.max(1,e.timeStamp-drag.t);drag.last=e.clientX;drag.t=e.timeStamp;
+        if(live){rotation={yaw:drag.yaw+dx*.011,pitch:drag.pitch+(e.clientY-drag.y)*.011};cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+        else positionAll(dx*(dx>0&&!index||dx<0&&index===nodes.length-1?.21:1))
+      };
+      focus.onpointerup=focus.onpointercancel=e=>{
+        if(e.pointerId!==drag?.id)return;
+        const dx=e.clientX-drag.x,v=e.timeStamp-drag.t<90?drag.v:0;drag=null;
+        if(live){draw();return}
+        step(e.type==="pointercancel"||Math.abs(dx)<12||Math.abs(dx+v*85)<innerWidth*.21?0:-Math.sign(dx+v*85))
+      };
+      step(0)
+    }
+    render();if(restore)exhibition.scrollTop=returnScroll;
+    const resize=new ResizeObserver(()=>{if(epoch!==catalogueEpoch){resize.disconnect();return}nodes.forEach(place);height()});resize.observe(field);
+    const distance=n=>{const b=n.b.getBoundingClientRect();return n===priority?-3:n.b.hidden?Infinity:Math.max(0,b.top-innerHeight,-b.bottom)};
+    void (async()=>{while(epoch===catalogueEpoch&&vaultIsOpen()){
+      if(live||!jobs.length){await new Promise(r=>setTimeout(r,120));continue}
+      jobs.sort((a,b)=>distance(a)-distance(b));const n=jobs.shift();
+      await portraitFor(n.c,n.k,n.photo,epoch,n.opt);await new Promise(r=>requestAnimationFrame(r))
+    }
+  })();
+  }
   async function catalogue({restore=false}={}){
-    const epoch=vaultPanel("Catalogue");
+    if(restore&&exhibition.dataset.vault==="Catalogue")returnScroll=exhibition.scrollTop;const epoch=vaultPanel("Catalogue");
     const intro=V("div","museum-intro",null),heading=V("div","",null,intro);
     V("p","vault-kicker",independent?"PRIVATE COLLECTION / 019":"OBJECTS IN COMPANY",heading);
     V("h1","vault-heading",direction==="A"?"Objects of affection":direction==="B"?"One at a time":independent?"Private exhibition":exhibitions.active,heading);
@@ -849,6 +1107,10 @@ function engine(){
     for(const d of directions){const b=vbutton(d,()=>{direction=d;arranging=false;catalogue()},switches);b.setAttribute("aria-pressed",String(d===direction));b.setAttribute("aria-label",({A:"Editorial field",B:"Objects in motion",C:"Private exhibition"})[d])}}
     const released=casts.filter(c=>c.released),activeCasts=casts.filter(c=>!c.released);
     const entries=[];try{for(const c of released){const k=await vaultKey(c);if(epoch!==catalogueEpoch)return;entries.push({c,k,m:readCurate(k)})}}catch{vaultNotice("Record fingerprint unavailable; no records changed.");return}
+    if(!independent){
+      intro.remove();encounterFromLive=false;encounterEntries=[];soloMacro=false;soloPose=0;
+      return collectionField(entries,epoch,restore,activeCasts)
+    }
     const tools=V("div","museum-tools",null);
     const filter=V("details","",null,tools);V("summary","","Collection · "+(vaultFilter==="All objects"?released.length:vaultFilter),filter);const filters=V("div","",null,filter);
     const choices=["All objects","Favorites",...new Set(entries.flatMap(e=>e.m.collections).map(n=>"Collection: "+n))];
@@ -910,8 +1172,8 @@ function engine(){
     V("small","","Preparing object portrait",plate);
     V("h1","vault-heading",m.name||c.title);V("p","vault-kicker",c.id);
     const nav=V("div","vault-links",null);
-    vbutton("Collection",returnCollection,nav);vbutton("Examine",()=>{encounterFromLive=!independent&&encounterEntries.some(e=>e.c.id===c.id);if(encounterFromLive)encounterIndex=encounterEntries.findIndex(e=>e.c.id===c.id);openObject(c,shot(cabinetDark?"conservation":"porcelain"))},nav);
-    const personalSection=V("section","vault-section",null);V("h2","","An object of affection",personalSection);
+    if(independent)vbutton("Collection",returnCollection,nav);vbutton("Examine",()=>{encounterFromLive=!independent&&encounterEntries.some(e=>e.c.id===c.id);if(encounterFromLive)encounterIndex=encounterEntries.findIndex(e=>e.c.id===c.id);openObject(c,shot(cabinetDark?"conservation":"porcelain"))},nav);
+    if(m.note)V("p","vault-copy",m.note);const personalSection=V("details","vault-section",null);V("summary","","Personal notes",personalSection);
     function field(label,value,multi=false){const l=V("label","vault-field",label,personalSection);const n=V(multi?"textarea":"input","",null,l);if(!multi)n.type="text";n.value=value;n.maxLength=multi?4000:100;return n}
     const name=field("Name",m.name),note=field("Personal note",m.note,true),collections=field("Collections · separated by commas",m.collections.join(", "));collections.maxLength=730;
     const l=V("label","vault-field"," Favorite ",personalSection),fav=V("input","",null,l);fav.type="checkbox";fav.checked=m.favorite;
@@ -919,7 +1181,7 @@ function engine(){
       try{const v={name:name.value.trim(),note:note.value,favorite:fav.checked,collections:collections.value.split(",").map(x=>x.trim()).filter(Boolean)};if(keepCurate(k,v))vaultNotice("Personal details preserved. Manufacturing record unchanged.");else vaultNotice("Not saved. Storage unavailable.");}
       catch(e){vaultNotice(e.message)}
     },personalSection);
-    const p=V("section","vault-section",null);V("h2","","Accession record",p);
+    const p=V("details","vault-section",null);V("summary","","Materials & lineage",p);
     const item=(n,v)=>{if(v!=null&&v!=="")V("div","vault-event",n+" — "+v,p)};
     item("Manufacturing title",c.title);item("Vessel",[c.mold,c.profile].filter(Boolean).join(" / "));item("Material",c.material);item("Pigment",c.pigment);
     if(c.alchemy){const f=formula(c.alchemy);if(f)item("Recorded formulation",names.filter((_,i)=>f[i]>0).join(" + "))}
@@ -934,7 +1196,7 @@ function engine(){
     const actions=V("div","vault-links",null);
     if(!vaultStudy)vbutton("Begin from this recipe",()=>reuseRecipe(c),actions);
     vbutton("Export original JSON",()=>download(JSON.stringify(c,null,2),c.id+".json","application/json"),actions);
-    await portraitFor(c,k,plate,epoch);
+    await portraitFor(c,k,plate,epoch,shot("porcelain",1,true));
   }
   function reuseRecipe(c){
     if(study||finishStudy||vaultStudy||viewBusy())return;
@@ -975,7 +1237,7 @@ function engine(){
         if(seen.has(c.id))throw Error("Duplicate identity inside archive");
         seen.add(c.id);
         const existing=records.get(c.id);
-        if(existing){if(!existing.released||!equivalent(existing,c))throw Error("Conflicting identity "+c.id);duplicate++;}
+        if(existing){if(!existing.released||await vaultKey(existing)!==await vaultKey(c))throw Error("Conflicting identity "+c.id);duplicate++;}
         else{records.set(c.id,c);added++}
         const k=await vaultKey(c);archiveKeys.add(k);if(Object.hasOwn(a.curation,k)){const v=curate(a.curation[k]);if(!Object.hasOwn(nextMeta,k))nextMeta[k]=v;}
       }
@@ -987,7 +1249,7 @@ function engine(){
       // Persist metadata first. If the manufacturing commit fails, restore the prior metadata.
       const previous=localStorage.getItem(vaultMetaKey);
       const restoreKey=(key,value)=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)};
-      try{localStorage.setItem(vaultMetaKey,JSON.stringify(nextMeta));if(!independent&&a.version===2)localStorage.setItem(displayKey,JSON.stringify(nextExhibitions));if(!save(next))throw Error("Manufacturing storage unavailable; original records retained");}catch(e){try{restoreKey(vaultMetaKey,previous);restoreKey(displayKey,baseDisplayText)}catch{}throw e}
+      if(blocked)throw Error("Interrupted import needs recovery");localStorage.setItem(journal,JSON.stringify({meta:previous,display:baseDisplayText}));try{localStorage.setItem(vaultMetaKey,JSON.stringify(nextMeta));if(!independent&&a.version===2)localStorage.setItem(displayKey,JSON.stringify(nextExhibitions));if(!save(next))throw Error("Manufacturing storage unavailable; original records retained");}catch(e){try{restoreKey(vaultMetaKey,previous);restoreKey(displayKey,baseDisplayText);localStorage.removeItem(journal)}catch{blocked=true}throw e}localStorage.removeItem(journal);
       casts=next;vaultMeta=nextMeta;if(!independent)useExhibitions(nextExhibitions);await catalogue();vaultNotice("Imported "+added+" · "+duplicate+" exact duplicates preserved");
     }catch(e){vaultNotice("Import rejected: "+e.message)}
     finally{archiveFile.value=""}
@@ -1001,7 +1263,7 @@ function engine(){
     if(viewBusy())return;
     if(finishActive&&!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Leave uncommitted finishing changes?"))return;
     if(finishActive){finishActive=false;finishDraft=null;finishTool=null;finishUI();queue()}
-    if(!independent&&encounterFromLive&&encounterEntries.length){encounterFromLive=false;encounter().catch(e=>vaultNotice(e.message));return}
+    encounterFromLive=false;
     catalogue().catch(e=>vaultNotice(e.message));
   };
   const SUPPLY_KEY="capsule.press.personal-supplies.v1";
@@ -1627,9 +1889,9 @@ function engine(){
     tab(casts.length?"vault":"bench",casts[0]?.id);
     catalogue().catch(e=>msg(e.message));
   }
-  if(vaultStudy)resetVaultStudy();
+  if(vaultStudy){if(!independent)useExhibitions(exhibitions);resetVaultStudy()}
 
-  import("./material.js")
+  const startRenderer=()=>import("./material.js")
     .then(({ createStudio }) => {
       inspector = createStudio(oc, queue, E);
       loading = false;
@@ -1643,4 +1905,5 @@ function engine(){
       sync();
       if(finishStudy)$("finishNote").textContent="Finishing requires 3D rendering · Try reloading";
     });
+  if(vaultStudy)requestAnimationFrame(()=>requestAnimationFrame(startRenderer));else startRenderer();
 })();
