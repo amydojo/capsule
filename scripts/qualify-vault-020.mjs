@@ -1,0 +1,36 @@
+import {chromium} from "playwright";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+const out="/tmp/vault-020",origin="http://127.0.0.1:4173/press/";
+await mkdir(out,{recursive:true});
+const browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--no-sandbox"]});
+const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true});
+const p=await context.newPage(),errors=[],report=[];
+p.on("pageerror",e=>errors.push(e.message));
+p.on("dialog",d=>d.type()==="prompt"?d.accept("Evening cabinet"):d.accept());
+const shot=async name=>{await p.screenshot({path:out+"/"+name+".png",fullPage:false});report.push(name)};
+const ready=async(sel=".cabinet-object .vault-photo img")=>p.locator(sel).first().waitFor({timeout:90000});
+const btn=(name)=>p.getByRole("button",{name,exact:true});
+const positions=()=>p.locator(".cabinet-object").evaluateAll(ns=>ns.map(n=>n.getAttribute("style")));
+try{
+  await p.goto(origin+"?vaultStudy=empty");await p.getByText("Room for something meaningful.").waitFor();await shot("01-empty");
+  await p.goto(origin+"?vaultStudy=single");await ready();await shot("02-single");
+  await p.goto(origin+"?vaultStudy=collection");await p.locator(".cabinet-object").first().waitFor();assert.equal(await p.locator(".museum-switch").count(),0);assert.equal(await p.locator(".arrangement").count(),0);
+  await ready();await p.locator(".cabinet-object .vault-photo img").last().waitFor({timeout:90000});await p.waitForFunction(()=>document.querySelectorAll(".cabinet-object .vault-photo img").length===5,{},{timeout:90000});await shot("03-cabinet");
+  const before=await positions();
+  await p.locator(".cabinet-object").first().click();await ready(".solo-object .vault-photo img");await p.waitForTimeout(500);await shot("04-encounter");
+  const first=await p.locator(".solo-object .object-name").textContent();
+  const bounds=await p.locator(".solo-stage").boundingBox();
+  await p.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.5);await p.mouse.down();await p.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.5,{steps:10});await p.mouse.up();
+  await p.waitForFunction(n=>document.querySelector(".solo-object .object-name")?.textContent!==n,first);await ready(".solo-object .vault-photo img");await shot("05-sequential");
+  await p.locator(".solo-object").click();await p.waitForFunction(()=>document.body.dataset.encounter==="conservation");await p.waitForTimeout(500);await shot("06-live");
+  await p.locator("#archive").click();await ready(".solo-object .vault-photo img");await btn("‹ Collection").click();await p.locator(".cabinet-object").first().waitFor();assert.deepEqual(await positions(),before);
+  await btn("Arrange").click();await p.locator(".arrangement input").first().waitFor();await p.locator(".arrangement input").first().evaluate(n=>{n.value="42";n.dispatchEvent(new Event("input"));n.dispatchEvent(new Event("change"))});await shot("07-arrange");assert.notDeepEqual(await positions(),before);
+  await btn("Finish arrangement").click();await p.locator(".museum-tools summary").filter({hasText:"Exhibitions"}).click();await btn("Save as new exhibition").click();await p.getByRole("heading",{name:"Evening cabinet"}).waitFor();await ready();
+  const dl=p.waitForEvent("download");await btn("Export specimen archive").click();const d=await dl;await d.saveAs(out+"/specimen.json");const a=JSON.parse(await readFile(out+"/specimen.json","utf8"));assert.equal(a.version,2);assert.equal(a.records.length,5);assert.equal(a.exhibitions.active,"Evening cabinet");assert.equal(Object.keys(a.exhibitions.layouts).length,2);
+  await p.goto(origin);await p.locator("#archive").click();await p.locator(".museum-tools summary").filter({hasText:"Preservation"}).click();await p.locator('input[type=file][accept=".json,application/json"]').last().setInputFiles(out+"/specimen.json");await p.getByText("Imported 5 · 0 exact duplicates preserved").waitFor({timeout:90000});await p.getByRole("heading",{name:"Evening cabinet"}).waitFor();await ready();await shot("08-recovered");
+  const imported=await positions();await p.reload();await p.locator("#archive").click();await p.getByRole("heading",{name:"Evening cabinet"}).waitFor();await p.locator(".cabinet-object").first().waitFor();assert.deepEqual(await positions(),imported);await ready();await shot("09-reload");
+  await p.locator(".museum-tools summary").filter({hasText:"Preservation"}).click();const dl2=p.waitForEvent("download");await btn("Export collection").click();const d2=await dl2;await d2.saveAs(out+"/recovered.json");const b=JSON.parse(await readFile(out+"/recovered.json","utf8"));assert.deepEqual(b.records,a.records);assert.equal(b.exhibitions.active,a.exhibitions.active);
+  await p.locator('input[type=file][accept=".json,application/json"]').last().setInputFiles(out+"/specimen.json");await p.getByText("Imported 0 · 5 exact duplicates preserved").waitFor({timeout:90000});
+  assert.deepEqual(errors,[]);report.push("Spatial positions restored; named exhibitions imported and reloaded; exact historical records preserved; duplicate import safe.");
+}finally{await writeFile(out+"/report.json",JSON.stringify({report,errors},null,2));await browser.close()}
