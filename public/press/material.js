@@ -683,6 +683,7 @@ export function createStudio(canvas, queue, E) {
       c.density,
       c.stir,
       s.travel,
+      s.model?s.hours:null,
       shapeKey,
       !c.id||c.renderer==="press-008",
     ]);
@@ -697,7 +698,7 @@ export function createStudio(canvas, queue, E) {
     for (const p of E.particles(c, s)) {
       const x = p.x * 0.875,
         y = -p.y,
-        z = (rng() - 0.5) * 0.31;
+        z = Number.isFinite(p.depth)?(p.depth-.5)*.292:(rng() - 0.5) * 0.31;
       if (MoldAtelier.names.slice(4).includes(shape) ? MoldAtelier.signedDistance(points,x,y)<.025 : (
         points.some(([a, b], i) => {
           const [u, v] = points[(i + 1) % points.length];
