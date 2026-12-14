@@ -159,7 +159,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    quick:0,volume:null,wetHeight:0,
+    additives:0,quick:0,volume:null,wetHeight:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -191,7 +191,7 @@ function resin() {
       );
     shader.fragmentShader =
       `varying float radial; varying vec3 localP;
- uniform highp sampler3D volume; uniform float wetHeight,quick;
+ uniform highp sampler3D volume; uniform float wetHeight,quick,additives;
  uniform float flow,opal,tag,seed,cut1,cut2;
  uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
@@ -292,20 +292,36 @@ function resin() {
      float startZ=clamp(localP.z,-.19,-.19+.38*wetHeight);
      float path=min(1.6,.38*wetHeight/max(.05,abs(ray.z)));
      vec3 rgb=totalDiffuse;
-     int samples=quick>.5?8:18;
+     int samples=quick>.5?7:18;
      for(int j=samples-1;j>=0;j--){
        float t=(float(j)+.5)/float(samples);
        vec3 q=vec3(localP.xy,startZ)+ray*path*t;
        vec3 coord=vec3(q.xy*.45+.5,(q.z+.19)/.38);
        if(any(lessThan(coord,vec3(0)))||any(greaterThan(coord,vec3(1))))continue;
        vec4 m=texture(volume,coord);
+       // Filter the cloud, but decode foil identity before interpolation.
+       float fleck=0.;
+       if(additives>.5){
+         vec3 cells=vec3(textureSize(volume,0));
+         vec3 cell=min(coord*cells,cells-.0001);
+         float code=texelFetch(volume,ivec3(cell),0).a;
+         if(code>.68&&code<.95)fleck=code;
+         if(code>.68||m.a>code+.035)m.a=0.;
+         if(code>.95)m.a=1.;
+       }
        float ds=(18./float(samples))/max(.5,abs(ray.z));
        rgb*=exp(-ds*(m.r*vec3(.095,1.28,.69)+m.g*vec3(1.25,.49,.09)));
        rgb+=ds*(m.r*vec3(.069,.002,.012)+m.g*vec3(.004,.025,.077));
        rgb=mix(rgb,vec3(1.05,.965,.84),1.-exp(-.51*m.b*ds));
        vec3 nacre=.57+.37*cos(vec3(.1,2.,4.1)+normal.x*5.+m.a*6.+q.z*12.);
        rgb=mix(rgb,nacre,1.-exp(-m.a*.72));
-       if(m.a>.72)rgb=mix(rgb,vec3(1.3,.69,.12),smoothstep(.72,.95,m.a));
+       if(fleck>0.){
+         float glint=pow(.5+.5*cos(34.*normal.x+q.y*54.+q.z*96.),4.);
+         vec3 metal=fleck<.81?vec3(.36,.49,.58):vec3(1.12,.34,.065);
+         vec2 xy=fract(coord.xy*vec2(textureSize(volume,0).xy))-.5;
+         float edge=length(xy*vec2(1.,fleck<.81?1.3:.86));
+         rgb=mix(rgb,metal*(.37+2.6*glint),1.-smoothstep(.31,.58,edge));
+       }else if(m.a>.72)rgb=mix(rgb,vec3(1.3,.69,.12),smoothstep(.72,.95,m.a));
      }
      totalDiffuse=rgb;
    }
@@ -434,6 +450,9 @@ export function createStudio(canvas, queue, E) {
   const stream = add(root, new T.CylinderGeometry(0.024, 0.056, 1, 24), glass);
   const contents = new T.Group();
   body.add(contents);
+  const ring=add(body,new T.TorusGeometry(.227,.021,18,72),standard(0xdca85c,.94,.19),0,1.034,0)
+  ring.rotation.y=Math.PI/2-.13
+  ring.visible=false
   const textures = new Map(),
     loader = new T.TextureLoader();
   let shape,
@@ -815,7 +834,7 @@ export function createStudio(canvas, queue, E) {
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
-    const width = fast && c.alchemy ? 312 : fast ? 390 : 780;
+    const width = canvas.dataset.photo==="yes" ? 1040 : fast && c.alchemy ? 264 : fast ? 390 : 780;
     if (canvas.width !== width)
       renderer.setSize(width, (width * 540) / 520, false);
     if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
@@ -908,6 +927,7 @@ export function createStudio(canvas, queue, E) {
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
     const u = glass.userData.fields;
+    u.additives.value=c.alchemy?.v===15&&c.alchemy.events.some(e=>e.mix?.[6]||e.mix?.[7])?1:0
     u.quick.value=moving?1:0
     u.volume.value=voxels
     u.wetHeight.value=c.alchemy?.events.length?c.fill:0
@@ -941,6 +961,14 @@ export function createStudio(canvas, queue, E) {
         if (milk) tone.lerp(new T.Color(0xfff6e2), 0.66);
         else if (!opal) tone.lerp(white, 0.29);
       }
+    }
+    const sample=free&&c.released&&canvas.dataset.finish
+    ring.visible=!!sample&&c.mold==="Tag"&&canvas.dataset.ring==="yes"
+    ring.scale.z=1/thicknessScale
+    if(sample==="satin"||sample==="frost"){
+      glass.roughness=sample==="satin"?.29:.59
+      glass.clearcoat=sample==="satin"?.14:.025
+      glass.transmission*=sample==="satin"?.94:.65
     }
     const split = modern && c.objects.length > 0 && c.fill >= 0.98;
     const depths = [0, 0, 0],

@@ -627,3 +627,76 @@ dialog::backdrop {
 #wand:after{content:"";position:absolute;width:24px;height:15px;border:1px solid #fff9;border-bottom-color:#60453466;left:-12px;top:-9px;border-radius:50%;box-shadow:0 4px 5px #31291c30}
 .title{gap:5px;justify-content:space-between}
 #mixing{max-width:26%;font-size:19px}#tune{width:auto;margin:0}#atelier{max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 015 — common instrument scale */
+:root{--ink:#111011;--paper:#eee8dd}
+header strong{font-size:11px;letter-spacing:.2em}
+header small{font:10px ui-monospace,monospace;letter-spacing:.12em}
+header button{color:var(--red)}
+#stage{border-radius:18px;margin:0 12px}
+#home,#lift{min-height:44px;background:#f4f0e7d9}
+#desk{padding:0 5%}
+#bench{--u:clamp(48px,6.9svh,70px)}
+#bench .title{height:var(--u);border-bottom:1px solid var(--hair);gap:5px}
+#mixing{text-align:left;font-weight:400;letter-spacing:-.045em;font-size:clamp(18px,5.7vw,26px);flex:1;max-width:none}
+#mixing:after{font-size:13px;vertical-align:3px}
+#bench #atelier{font-size:12px;max-width:39%;color:inherit}
+#stir,#tune{width:44px;text-align:center;margin:0}
+#stir{font:24px Arial}
+#pigments{margin:0 -5px;height:clamp(54px,8svh,76px)}
+[data-dye]{min-height:46px}
+[data-dye]:before{width:clamp(23px,7.1vw,32px);background:radial-gradient(ellipse 26% 15% at 32% 19%,#fff9,transparent),var(--enamel,var(--dye));box-shadow:inset 0 2px 4px #29120045,inset 0 -3px 5px #fff6,0 0 0 2px #c8c0b35c,0 2px 1px 2px #fff9}
+[data-dye][aria-pressed=true]:before{outline-offset:5px}
+[aria-label=Opal]{--enamel:conic-gradient(#b2dbc9,#a6c6db,#efdadb,#94cbc0,#b2dbc9)}
+[aria-label=Pearl]{--enamel:radial-gradient(circle at 38% 32%,white,#e6ddec,#a097ad)}
+[aria-label=Leaf],[aria-label=Mica],[aria-label=Gold]{--enamel:linear-gradient(124deg,#27180388,transparent 24%,#fff9 37%,transparent 50%,#3b220944 75%,#fff7),var(--dye)}
+#tray{margin:0;height:clamp(54px,8svh,76px);background:none;box-shadow:none;padding:0;align-items:center}
+#tray button{height:100%}
+#rack{display:flex;align-items:stretch;background:var(--paper);border-radius:13px;box-shadow:inset 0 1px 3px #4433281c;padding:3px}
+#rack button{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;font-size:11px;letter-spacing:.025em;flex:1;border-radius:10px;color:var(--ink);min-height:clamp(54px,7.5svh,68px);padding:0;transition:background .16s}
+#rack button[aria-pressed=true]{background:var(--cream);box-shadow:0 1px 4px #35251a24;color:var(--red)}
+#rack i{display:block;position:relative;width:5px;height:30px;transform:rotate(48deg);margin:0;border-radius:3px;background:linear-gradient(90deg,#463e34,#e1d9cf 23%,white 37%,#88857d 70%,#403d39);filter:drop-shadow(2px 1px 1px #29180344)}
+#rack i:after{content:"";position:absolute;inset:2px 0 auto;height:6px;background:repeating-linear-gradient(#28190988 0 1px,transparent 1px 2px)}
+#needle i:before,#paddle i:before,#wand div:after{content:"";position:absolute;bottom:-2px;background:inherit;left:50%;transform:translateX(-50%)}
+#needle i,#wand[data-tool=needle] div{clip-path:polygon(0 0,100% 0,100% 55%,55% 100%,45% 100%,0 55%)}
+#paddle i:before,#wand[data-tool=paddle] div:after{width:290%;height:43%;border-radius:45% 45% 30% 30%;box-shadow:inset 0 0 2px #382916}
+#rack #inlay i{width:21px;height:21px;margin:4px 0 5px;transform:rotate(45deg);border:1px solid currentColor;background:none;filter:none}
+#rack #inlay i:after{inset:5px;height:auto;border-radius:50%;background:currentColor}
+#bench .foot{height:clamp(94px,13.5svh,125px)}
+.foot select{min-height:44px;max-width:100%;font-size:14px}
+.foot label{min-width:0}
+#empty{min-height:62px}
+#empty small,.foot label small{margin:0}
+#empty small{margin-bottom:13px}
+#pour svg{width:clamp(56px,8svh,74px)}
+#fields .registry{grid-template-columns:54px 1fr;text-align:left}
+.registry canvas{grid-row:1/3;width:48px;height:44px;background:var(--paper);border-radius:7px}
+#finish{display:flex;align-items:center;justify-content:space-between;border-block:1px solid var(--hair);font-size:13px}
+#finish small{font-size:8px}
+#record{font-weight:400;letter-spacing:-.045em}
+#exports button{min-height:44px}
+body[data-layout=rail] #rack{position:absolute;right:6px;flex-direction:column;background:#f4f0e7df;z-index:1}
+body[data-layout=rail] #rack button{min-width:48px;font-size:10px;min-height:54px}
+body[data-layout=rail] #stage:has(#rack:not([hidden])) #surface{translate:-22px;width:min(calc(100cqw - 52px),96.2963cqh)}
+body[data-layout=graphite] main{background:#1c1919;color:#f4f0e7;--hair:#413c39;--red:#ee9589}
+body[data-layout=graphite] #rack{background:#2b2828;--ink:#eee8dd}
+body[data-layout=graphite] #rack button[aria-pressed=true]{background:#44312f}
+body[data-layout=graphite] :is(#home,#lift){color:#111011}
+body[data-layout=graphite] #tray{order:3;border-top:1px solid var(--hair)}
+body[data-layout=graphite] #inlay{display:none}
+body[data-layout=graphite] #bench{display:flex;flex-direction:column}
+body[data-layout=graphite] .foot{order:4}
+body[data-layout=graphite] .foot small,body[data-layout=graphite] #tray #supplies{color:#ebe2d5}
+body[data-layout=graphite] #pour svg{background:#983931;border-color:#231d1d}
+@media(max-height:690px){
+ #bench .title{height:44px}
+ #rack button{min-height:46px;gap:1px}
+ #bench .foot{height:84px}
+ header{height:44px}
+}
+body[data-layout=graphite] #tray img{background:#f4f0e7;border-radius:7px}
+body[data-layout=graphite] #kept :is(#info,#serial,#provenance,#remove){color:#cfbfb3}
+#stage{touch-action:none}
+#mixing,#tune,#stir,#archive,#atelier{min-height:44px}
+#rack #needle i{clip-path:polygon(0 0,100% 0,100% 50%,55% 100%,45% 100%,0 50%)}
+@media(prefers-reduced-motion:reduce){#rack button{transition:none}}

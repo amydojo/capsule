@@ -1,22 +1,22 @@
-export const names=['Rose','Ink','Milk','Opal','Gold','Pearl']
-export const palettes=['#bc4556','#336291','#fffdfa','#92cbbb','#c19448','#d7c9e4']
+export const names=['Rose','Ink','Milk','Opal','Gold','Pearl','Mica','Leaf']
+export const palettes=['#bc4556','#336291','#fffdfa','#92cbbb','#c19448','#d7c9e4','#989994','#cd794e']
 export const modes=['bloom','filament','marble','blend']
 const sat=x=>Math.max(0,Math.min(1,x))
 export const N=112,D=14
 export function valid(a){
  const unit=n=>Number.isFinite(n)&&n>=0&&n<=1
- return [13,14].includes(a?.v)&&modes.includes(a.mode)&&Array.isArray(a.events)&&a.events.length<=160&&a.events.every(e=>
+ return [13,14,15].includes(a?.v)&&modes.includes(a.mode)&&Array.isArray(a.events)&&a.events.length<=160&&a.events.every(e=>
  Number.isInteger(e.layer)&&e.layer>=0&&e.layer<3&&Number.isFinite(e.at)&&e.at>=0&&
- (e.path?Array.isArray(e.path)&&e.path.length>0&&e.path.length<=(a.v===14&&e.rod?512:128)&&e.path.every(p=>Array.isArray(p)&&p.length===3&&p.every(unit)):
- unit(e.x)&&unit(e.y)&&unit(e.z)&&unit(e.q)&&Array.isArray(e.mix)&&e.mix.length===6&&e.mix.every(unit)))
+ (e.path?(!e.tool||a.v===15&&["needle","paddle"].includes(e.tool))&&Array.isArray(e.path)&&e.path.length>0&&e.path.length<=(a.v>=14&&e.rod?512:128)&&e.path.every(p=>Array.isArray(p)&&p.length===3&&p.every(unit)):
+ unit(e.x)&&unit(e.y)&&unit(e.z)&&unit(e.q)&&Array.isArray(e.mix)&&(e.mix.length===6||a.v===15&&e.mix.length===8)&&e.mix.every(unit)))
 }
 export function formula(a){
- const w=names.map(()=>0)
+ const w=names.slice(0,a.v===15?8:6).map(()=>0)
  for(const e of a.events)if(e.mix)e.mix.forEach((v,i)=>w[i]+=v*e.q)
  const total=w.reduce((x,y)=>x+y)
  return total?w.map(x=>x/total):null
 }
-export function seedMix(i){return names.map((_,j)=>+(i===j))}
+export function seedMix(i){return names.slice(0,i<6?6:8).map((_,j)=>+(i===j))}
 function rng(x){return ()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296)}
 export function phases(c,s,now){
  return (c.layers?.length?c.layers:[{}]).map((l,i)=>{
@@ -34,7 +34,7 @@ export function field(c,s,now,cache=null,preview=false){
  // deposits have the same age, layer boundaries and accumulated mobility.
  const tail=a.events.at(-1)
  const key=cache&&tail?.path?JSON.stringify([preview,c.seed,mode,c.fill,c.layers,ph.map(v=>v[1]),
-   a.events.slice(0,-1),tail.layer,a.events.filter(e=>e.mix).map(e=>sat((end-e.at)/6500))]):null
+   a.v,tail.rod,tail.tool,a.events.slice(0,-1),tail.layer,a.events.filter(e=>e.mix).map(e=>sat((end-e.at)/6500))]):null
  const resume=key!==null&&cache.key===key&&tail.path.length>=cache.length&&
    JSON.stringify(tail.path.slice(0,cache.length))===cache.prefix
  const points=resume?cache.points:[]
@@ -45,7 +45,8 @@ export function field(c,s,now,cache=null,preview=false){
  const low=c.layers?.[l-1]?.end||0,high=c.layers?.[l]?.end??c.fill
  if(e.path){
  const path=e.path
- const tool=a.v===14&&e.rod
+ const tool=a.v>=14&&e.rod
+ const needle=tool&&e.tool==="needle",paddle=tool&&e.tool==="paddle"
  let swept
  if(tool){
    swept=resume?cache.tailSweep:new Float32Array(24*24)
@@ -54,24 +55,25 @@ export function field(c,s,now,cache=null,preview=false){
  }
  for(let j=resume?cache.length:1;j<path.length;j++){
  const [x,y]=path[j-1],[u,v,speed]=path[j],dx=u-x,dy=v-y
- const reach=tool?.082+.085*speed:(fine?.095:bloom?.16:hybrid?.116:.128)+speed*.033
+ const reach=needle?.031+.012*speed:paddle?.152+.064*speed:tool?.082+.085*speed:(fine?.095:bloom?.16:hybrid?.116:.128)+speed*.033
  if(tool){
-   const effort=Math.hypot(dx,dy)*speed*speed*4
+   const effort=Math.hypot(dx,dy)*speed*speed*(needle?0:paddle?10:4)
    for(let k=0;k<576;k++){
      const r=((k%24+.5)/24-x)**2+((Math.floor(k/24)+.5)/24-y)**2
-     if(r<.053)swept[k]+=effort*(1-r/.053)**2
+     const radius=paddle?.105:.053
+     if(effort&&r<radius)swept[k]+=effort*(1-r/radius)**2
    }
  }
  for(const p of points){
  if(p.layer!==l||Math.abs(p.x-x)>reach*2.5||Math.abs(p.y-y)>reach*2.5)continue
  const xx=p.x-x,yy=p.y-y,r2=(xx*xx+yy*yy)/(reach*reach)
  if(r2>6)continue
- const w=Math.exp(-r2)*(tool?(.38+.56*speed+.28*Math.sin(14*p.z)):(bloom?.63:fine?1.29:hybrid?1.25:1.07))*(.79+speed*.35)
+ const w=(1-.42*(p.mix[7]||0)-.17*(p.mix[6]||0))*Math.exp(-r2)*(needle?1.06:paddle?.72:tool?(.38+.56*speed+.28*Math.sin(14*p.z)):(bloom?.63:fine?1.29:hybrid?1.25:1.07))*(.79+speed*.35)
  const spin=(tool?.78:1)*(dx*yy-dy*xx)*w/(reach*reach)*(marble?3.5:hybrid?2.25:1.25)
  p.x=sat(p.x+dx*w-yy*spin)
  p.y=sat(p.y+dy*w+xx*spin)
  p.z=Math.max(low,Math.min(high,p.z+spin*.018))
- p.spread+=speed*w*(tool?.042:.025)
+ p.spread+=speed*w*(needle?.003:paddle?.11:tool?.042:.025)
  }
  }
  continue
@@ -88,7 +90,7 @@ export function field(c,s,now,cache=null,preview=false){
  const dist=radius*r
  if(j%stride){rand();continue}
  points.push({layer:l,x:e.x+Math.cos(angle)*dist,y:e.y+Math.sin(angle)*dist,
- z:Math.max(low,Math.min(high,e.z+(z*.49-.13*age-(e.mix[4]?.23:.06)*travel)*(high-low))),
+ z:Math.max(low,Math.min(high,e.z+(z*.49-.13*age-(e.mix[7]?.34:e.mix[6]?.16:e.mix[4]?.23:.06)*travel)*(high-low))),
  spread:0,mix:e.mix,mass:e.q*1100*stride/count,grain:rand()})
  }
  }
@@ -126,7 +128,7 @@ export function field(c,s,now,cache=null,preview=false){
  let index=0
  for(const p of points){
  const fraction=1-taken[index++]
- if(!fraction&&!p.mix[4])continue
+ if(!fraction&&!p.mix[4]&&!p.mix[6]&&!p.mix[7])continue
  const x=p.x*N-.5,y=p.y*N-.5,z=p.z*(D-1)
  const [red,blue,milk,opal,gold,pearl]=p.mix
  const sigma=(fine?.62:bloom?1.45:.87)+Math.min(.9,p.spread)
@@ -137,15 +139,17 @@ export function field(c,s,now,cache=null,preview=false){
  const f=Math.exp(-((x-i)**2+(y-j)**2)/(2*sigma*sigma))*(1-Math.abs(z-k))*p.mass*fraction/(sigma*sigma)
  const b=4*((k*N+j)*N+i)
  out[b]+=red*f;out[b+1]+=blue*f;out[b+2]+=(milk+pearl*.52)*f
- out[b+3]+=(opal+pearl*.65)*f
- if(gold&&p.grain>.985&&Math.abs(x-i)<.58&&Math.abs(y-j)<.58)out[b+3]=-100*gold
+ if(a.v!==15||out[b+3]>=0)out[b+3]+=(opal+pearl*.65)*f
+ if(p.mix[6]&&p.grain>.916&&Math.abs(x-i)<.74&&Math.abs(y-j)<.74)out[b+3]=-2
+ if(p.mix[7]&&p.grain>.977&&Math.abs(x-i+(y-j)*.55)<1.9&&Math.abs(y-j)<.96)out[b+3]=-3
+ if(gold&&p.grain>.985&&Math.abs(x-i)<.58&&Math.abs(y-j)<.58)out[b+3]=a.v===15?-100:-100*gold
  }
  }
  }
  const bytes=new Uint8Array(out.length)
  for(let i=0;i<out.length;i++){
    const v=out[i]
-   if(v)bytes[i]=v<0?255:Math.round((i%4===3?160:255)*(1-Math.exp(-v*.18)))
+   if(v)bytes[i]=a.v===15&&v===-3?224:a.v===15&&v===-2?188:v<0?255:Math.round((i%4===3?160:255)*(1-Math.exp(-v*.18)))
  }
  return bytes
 }

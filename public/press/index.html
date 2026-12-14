@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="./bench.css" />
   </head>
   <body>
+    <script>const layout=new URLSearchParams(location.search).get("layout");document.body.dataset.layout=["rail","graphite"].includes(layout)?layout:"rack"</script>
     <main>
       <header>
         <strong>CAPSULE <i></i></strong><small id="mode">Resin studio</small
@@ -43,12 +44,18 @@
               <option>Orb</option>
               <option>Droplet</option><option>Heart</option><option>Pebble</option><option>Petal</option><option>Shield</option><option>Capsule</option><option>Custom</option>
             </select>
-            <button id="rod" aria-pressed="false"><i></i>Stir</button><button id="tune" aria-label="Adjust the mix">
-              Adjust
+            <button id="stir" aria-label="Undo last deposit or stroke">↶</button><button id="tune" aria-label="Adjust the mix">
+              Tune
             </button>
           </div>
           <div class="line" id="pigments">
-            <button id="stir">Undo</button>
+
+          </div>
+          <div id="rack">
+            <button id="needle"><i></i>Needle</button>
+            <button id="rod"><i></i>Rod</button>
+            <button id="paddle"><i></i>Paddle</button>
+            <button id="inlay"><i></i>Inlay</button>
           </div>
           <div id="tray">
             <button data-kind="remy">
@@ -124,6 +131,7 @@
             <progress max="1"></progress
             ><button id="release">Pull up to demold ↑</button>
           </div>
+          <div id="finish" hidden><select aria-label="Photograph finish" id="polish"><option value="polish">Polished</option><option value="satin">Satin</option><option value="frost">Frosted</option></select><button id="ring">Add ring</button><small>Photo only</small></div>
           <div class="line" id="exports">
             <button id="png">Photograph</button
             ><button id="json">Export JSON</button

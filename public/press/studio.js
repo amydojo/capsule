@@ -277,6 +277,10 @@ function engine(){
     sheet.close();
     selected = -1;
     inspect = false;
+    oc.dataset.ring=""
+    $("ring").textContent="Add ring"
+    $("polish").value="polish"
+    oc.dataset.finish=finishLab?"polish":""
     view = name;
     current = id || null;
     demold = 0;flight=null;
@@ -332,13 +336,17 @@ function engine(){
       $("cue").textContent=c.released?"Drag to examine":cue
     }
     if (c) {
+      $("finish").hidden=!finishLab||!c.released
+      $("ring").hidden=c.mold!=="Tag"
       $("serial").textContent = c.id;
       $("record").textContent = c.title;
       $("exports").hidden = !c.released;
       $("curing").hidden = !!c.released;
       $("provenance").hidden = !c.released;
       if(c.released){
-        $("info").textContent = [c.material+" resin", c.mold+(c.profile?" / "+c.profile:""), c.objects.length+" inclusion"+(c.objects.length===1?"":"s")].join("   ·   ");
+        const pigments=c.alchemy&&formula(c.alchemy)
+        const composition=pigments?names.filter((_,i)=>pigments[i]>0).join(" + "):c.material+" resin"
+        $("info").textContent = [composition, c.mold+(c.profile?" / "+c.profile:""), c.objects.length+" inclusion"+(c.objects.length===1?"":"s")].join("   ·   ");
         $("issued").textContent = new Date(c.released).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
         $("seed").textContent="Seed "+c.seed;
         $("provenance").title=c.version+" / "+(c.renderer||"legacy");
@@ -529,7 +537,7 @@ function engine(){
     edit("Mix · Recipe");
     for (const [k, t] of [
       ["density", "Density"],
-      ["sparkle", "Mica"],
+      ["sparkle", "Shimmer"],
       ["bubbles", "Air"],
     ])
       input(
@@ -587,8 +595,11 @@ function engine(){
       entry.classList.add("registry");
       const title=document.createElement("span"), meta=document.createElement("small");
       title.textContent=c.title;
-      meta.textContent=(c.released?c.material+" / "+c.mold:remaining(c))+"    ·    "+c.id;
-      entry.append(title,meta)
+      meta.textContent=(c.released?new Date(c.released).toLocaleDateString()+" / "+c.mold:remaining(c))+"    ·    "+c.id;
+      const icon=document.createElement("canvas")
+      icon.width=90;icon.height=80
+      drawMoldIcon(icon,c.mold,c.customShape)
+      entry.append(icon,title,meta)
     }
   };
   const SUPPLY_KEY="capsule.press.personal-supplies.v1";
@@ -625,7 +636,7 @@ function engine(){
   };
 
   $("fresh").onclick = () => {
-    active=0;recipe=null;drafts = newDraft();
+    inlay=false;active=0;recipe=null;drafts = newDraft();
     persist();
     tab("bench");
   };
@@ -648,7 +659,7 @@ function engine(){
       exportImage();
       return;
     }
-    if(demold>0){demold=0;render()}
+    demold=0;oc.dataset.photo="yes";render();delete oc.dataset.photo;queue()
     const id = current;
     oc.toBlob(
       (b) =>
@@ -760,20 +771,38 @@ function engine(){
   let animateInk,active=0,paint=null,recipe=null,jar=[]
   try{jar=JSON.parse(localStorage.getItem(key13)||"[]")}catch{}
   function selectDye(i,f=null){
-    if(paint)return;active=i;recipe=f;inspect=false;selected=-1;home();sync()
+    if(paint)return;if(i!==null)inlay=false;active=i;recipe=f;inspect=false;selected=-1;home();sync()
   }
-  const ROD=-2
+  const instruments=["rod","needle","paddle"]
+  const isTool=()=>active<=-2
+  const instrument=()=>instruments[-active-2]
+  const graphite=document.body.dataset.layout==="graphite"
+  let inlay=false
+  if(document.body.dataset.layout==="rail")$("stage").append($("rack"))
+  $("inlay").onclick=()=>{inlay=!inlay;selectDye(inlay?null:0)}
+  const finishLab=new URLSearchParams(location.search).has("finish")
+  $("polish").onchange=()=>{oc.dataset.finish=$("polish").value;queue()}
+  $("ring").onclick=()=>{
+    const on=oc.dataset.ring!=="yes"
+    oc.dataset.ring=on?"yes":""
+    $("ring").textContent=on?"Remove ring":"Add ring";queue()
+  }
   // A browser may suppress the compatibility click immediately after a drag.
   function toolButton(b,choose){
     b.onpointerdown=e=>{if(e.isPrimary&&e.button===0)choose()}
     b.onclick=e=>{if(e.detail===0)choose()}
   }
-  toolButton($("rod"),()=>selectDye(active===ROD?null:ROD))
+  instruments.forEach((id,i)=>toolButton($(id),()=>selectDye(active===-2-i?null:-2-i)))
   function inkUI(){
-    $("rod").setAttribute("aria-pressed",active===ROD)
-    $("rod").lastChild.nodeValue=active===ROD?"Put away":"Stir"
+    $("rack").hidden=view!=="bench"
+    $("tray").hidden=!graphite&&!inlay
+    $("pigments").hidden=!graphite&&inlay
+    $("inlay").setAttribute("aria-pressed",inlay)
+    $("inlay").lastChild.nodeValue=inlay?"Dyes":"Inlay"
+    $("wand").dataset.tool=instrument()||""
+    for(const id of instruments)$(id).setAttribute("aria-pressed",id===instrument())
     if(!paint)$("wand").hidden=true
-    $("mixing").textContent=active===null?"Hold":active===ROD?"Rod":recipe?.name||names[active]
+    $("mixing").textContent=active===null?"Hold":isTool()?instrument()[0].toUpperCase()+instrument().slice(1):recipe?.name||names[active]
     $("mixing").setAttribute("aria-pressed",active!==null)
     $("stir").disabled=!drafts.alchemy?.events.length
     document.querySelectorAll('[data-dye]').forEach((b,i)=>b.setAttribute("aria-pressed",!recipe&&active===i))
@@ -782,7 +811,7 @@ function engine(){
   palettes.forEach((v,i)=>{
     const b=document.createElement("button")
     b.dataset.dye=v;b.style.setProperty("--dye",v);b.setAttribute("aria-label",names[i])
-    $("pigments").insertBefore(b,$("stir"))
+    $("pigments").append(b)
     toolButton(b,()=>selectDye(active===i&&!recipe?null:i))
   })
   toolButton($("stir"),()=>{if(paint)return;drafts.alchemy?.events.pop();change()})
@@ -807,13 +836,13 @@ function engine(){
     if(paint||flow||!e.isPrimary)return
     const [x,y]=xy(e),at=Date.now()
     if(!inspector.inside(x,y))return
-    if(active===ROD&&!drafts.alchemy?.events.some(e=>e.mix)){msg("Choose a pigment and tap the resin first");return}
+    if(isTool()&&!drafts.alchemy?.events.some(e=>e.mix)){msg("Choose a pigment and tap the resin first");return}
     const a=drafts.alchemy??={v:13,mode:recipe?.mode||mode,events:[]}
     if(a.events.length>=159){msg("Undo a stroke or start a new cast");return}
     const layer=Math.max(0,(drafts.layers?.length||1)-1)
     paint={id:e.pointerId,x,y,at,layer,last:at}
     surface.setPointerCapture(e.pointerId)
-    if(active===ROD){
+    if(isTool()){
       paint.rod=true;paint.last=e.timeStamp
       showRod(e);return
     }
@@ -823,6 +852,7 @@ function engine(){
     const {x,y,at,layer}=paint
     const low=drafts.layers?.[layer-1]?.end||0
     const e={x,y,at,layer,z:low+.68*(drafts.fill-low),q:recipe?.dose??.53,mix:recipe?.mix||seedMix(active),formulaId:recipe?.id}
+    if(e.mix.length===8)drafts.alchemy.v=15
     drafts.alchemy.events.push(e);paint.event=e;queue()
   }
   function showRod(e){
@@ -838,8 +868,8 @@ function engine(){
     const d=Math.hypot(x-p.x,y-p.y)
     if(d<.004)return
     if(!p.event){
-      drafts.alchemy.v=14
-      p.event={at:Date.now(),layer:p.layer,rod:true,path:[[p.x,p.y,0]]}
+      drafts.alchemy.v=instrument()==="rod"?Math.max(14,drafts.alchemy.v):15
+      p.event={at:Date.now(),layer:p.layer,rod:true,tool:instrument()==="rod"?undefined:instrument(),path:[[p.x,p.y,0]]}
       drafts.alchemy.events.push(p.event)
     }
     const steps=Math.min(512-p.event.path.length,Math.ceil(d/.017))
