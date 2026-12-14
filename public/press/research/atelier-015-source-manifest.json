@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "source": "Vercel deployed source",
+  "deploymentId": "dpl_2UjzkKspW4VqsN7xeqFmRzCNqZsu",
+  "host": "capsule-atelier-015-4vpmcyx8h-amy-dos-projects.vercel.app",
+  "inheritedCommit": "8ce3c2188c5cb9667843362481d4e76ba33f8199",
+  "runtimeRecoveryCommit": "9fac507da3f570e26a24a2dda6c39c1beb6eba93",
+  "studyRecoveryCommit": "82a5888503d63e5b8bce48f9f638a24064a2d9d1",
+  "files": [
+    {
+      "path": "public/press/atelier.js",
+      "sha1": "08b0130c5aaa3ae5c90d7b833d199f4747ae2aca"
+    },
+    {
+      "path": "public/press/bench.css",
+      "sha1": "f8a87581f943a0c7a67793fe2b30e3d630cfc79f"
+    },
+    {
+      "path": "public/press/index.html",
+      "sha1": "a849cc176240679f003df79e8f015416b541125a"
+    },
+    {
+      "path": "public/press/material.js",
+      "sha1": "b0ba62f9c24260f7efb13cb816fbd3405ca9e190"
+    },
+    {
+      "path": "public/press/object.js",
+      "sha1": "48c49f5ca84d9566982879a084a9e5305a2a8455"
+    },
+    {
+      "path": "public/press/package-lock.json",
+      "sha1": "60d368e44b0149567bcca6fccec5fa7817da57f7"
+    },
+    {
+      "path": "public/press/package.json",
+      "sha1": "4395a05f32f1a6aae4cfba415d4731e446f7d3aa"
+    },
+    {
+      "path": "public/press/remy-box.svg",
+      "sha1": "c1acd85d2246ea340d999cdc5c4b709887bdf5ad"
+    },
+    {
+      "path": "public/press/research/alchemy.mjs",
+      "sha1": "8005d465b339876c0d300f0f6fc29e8a3f72b160"
+    },
+    {
+      "path": "public/press/research/breaking.mjs",
+      "sha1": "76b504528363017c64f749455f08f7e945b3fdc6"
+    },
+    {
+      "path": "public/press/research/cure.mjs",
+      "sha1": "acf3761817ec47703117d2e78c3666fee2cc5e41"
+    },
+    {
+      "path": "public/press/research/elastic.mjs",
+      "sha1": "7e24cb9b1db34167ec9e029c032490df106a5f2d"
+    },
+    {
+      "path": "public/press/research/recovery.mjs",
+      "sha1": "06bc14ae480c31ea60e265791cb33c400d8ecc01"
+    },
+    {
+      "path": "public/press/research/release.mjs",
+      "sha1": "6b277ecddc82a383459657b7fc8b366ab7aa78a9"
+    },
+    {
+      "path": "public/press/research/studio-cure.mjs",
+      "sha1": "f0aa8bfac0f018ee6aa6d21ac521344a0951ae23"
+    },
+    {
+      "path": "public/press/studio.js",
+      "sha1": "61f863db138c3fc7d569a3178892862eaeeff351"
+    },
+    {
+      "path": "public/press/study.html",
+      "sha1": "ccdd212e3d405f3c5717a3b5010857d2c271a176"
+    },
+    {
+      "path": "public/press/supplies/import.js",
+      "sha1": "8902aecf9e75661054856d7ec460e9f3290470d5"
+    },
+    {
+      "path": "public/press/supplies/library.js",
+      "sha1": "b0312faa7cb476ec47bdf8d6b07e29eaa9bac53b"
+    }
+  ]
+}
