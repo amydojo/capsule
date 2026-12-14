@@ -929,6 +929,6 @@ export function createStudio(canvas, queue, E) {
       y: -p.y,
     };
   }
-  function peelPointer(e){const b=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),camera);const local=ray.ray.applyMatrix4(root.matrixWorld.clone().invert());const p=local.at((.24*thicknessScale-local.origin.z)/local.direction.z,new V());return {x:p.x,y:p.y};}
+  function peelPointer(e){const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),camera);const local=ray.ray.applyMatrix4(root.matrixWorld.clone().invert());if(Math.abs(local.direction.z)<1e-6)return null;const p=local.at((.24*thicknessScale-local.origin.z)/local.direction.z,new V());return Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;}
   return { update, pointer,peelPointer,peelPoints:()=>points.map(p=>p.slice()) };
 }
