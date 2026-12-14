@@ -854,7 +854,7 @@ function engine(){
     const choices=["All objects","Favorites",...new Set(entries.flatMap(e=>e.m.collections).map(n=>"Collection: "+n))];
     if(!choices.includes(vaultFilter))vaultFilter="All objects";
     for(const name of choices){const n=vbutton(name,()=>{vaultFilter=name;soloIndex=0;catalogue()},filters);n.setAttribute("aria-pressed",String(name===vaultFilter))}
-    if(vaultStudy)V("span","vault-kicker","Specimen study",tools);
+    if(vaultStudy){V("span","vault-kicker","Specimen study",tools);if(!independent)vbutton("Export specimen archive",()=>exportCollection(),tools);}
     else{const archive=V("details","",null,tools);V("summary","","Preservation",archive);const nav=V("div","",null,archive);vbutton("Export collection",()=>exportCollection(),nav);vbutton("Import collection",()=>archiveFile.click(),nav);vbutton("Recover pressing",()=>$("importRecord").click(),nav)}
     if(direction==="C"){
       if(!independent){const menu=V("details","",null,tools);V("summary","","Exhibitions",menu);const list=V("div","",null,menu);for(const name of Object.keys(exhibitions.layouts)){const b=vbutton(name,()=>chooseExhibition(name),list);b.setAttribute("aria-pressed",String(name===exhibitions.active))}vbutton("Save as new exhibition",newExhibition,list);}
@@ -896,7 +896,7 @@ function engine(){
         fields.insertBefore(controls,cabinet);V("span","vault-kicker","Arrange · "+(entry.m.name||entry.c.title),controls);
         for(const [key,title,min,max] of [["x","Across",20,80],["y","Height",32,68],["w","Scale",24,76]]){const l=V("label","",title,controls),input=V("input","",null,l);input.type="range";input.min=min;input.max=max;input.value=pos[key];input.oninput=()=>{pos[key]=Number(input.value);p.style.setProperty("--"+key,pos[key]+"%")};input.onchange=()=>savePosition(entry.k,{...pos})}
         vbutton("Rotate portrait",()=>{pos.pose=(pos.pose+1)%3;if(savePosition(entry.k,pos))catalogue()},controls);
-        vbutton("Examine",()=>openObject(entry.c,shot(env,pos.pose),p.querySelector(".vault-photo")),controls);
+        vbutton("Examine",()=>{if(independent)openObject(entry.c,shot(env,pos.pose),p.querySelector(".vault-photo"));else{soloPose=pos.pose;soloMacro=false;enterEncounter(visible,i,p.querySelector(".vault-photo"))}},controls);
       }
     }
     if(activeCasts.length){const section=V("section","vault-section",null);V("h2","","In the chamber",section);for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),section)}
@@ -910,7 +910,7 @@ function engine(){
     V("small","","Preparing object portrait",plate);
     V("h1","vault-heading",m.name||c.title);V("p","vault-kicker",c.id);
     const nav=V("div","vault-links",null);
-    vbutton("Collection",returnCollection,nav);vbutton("Examine",()=>{encounterFromLive=!independent;openObject(c,shot(cabinetDark?"conservation":"porcelain"))},nav);
+    vbutton("Collection",returnCollection,nav);vbutton("Examine",()=>{encounterFromLive=!independent&&encounterEntries.some(e=>e.c.id===c.id);if(encounterFromLive)encounterIndex=encounterEntries.findIndex(e=>e.c.id===c.id);openObject(c,shot(cabinetDark?"conservation":"porcelain"))},nav);
     const personalSection=V("section","vault-section",null);V("h2","","An object of affection",personalSection);
     function field(label,value,multi=false){const l=V("label","vault-field",label,personalSection);const n=V(multi?"textarea":"input","",null,l);if(!multi)n.type="text";n.value=value;n.maxLength=multi?4000:100;return n}
     const name=field("Name",m.name),note=field("Personal note",m.note,true),collections=field("Collections · separated by commas",m.collections.join(", "));collections.maxLength=730;
@@ -1001,7 +1001,7 @@ function engine(){
     if(viewBusy())return;
     if(finishActive&&!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Leave uncommitted finishing changes?"))return;
     if(finishActive){finishActive=false;finishDraft=null;finishTool=null;finishUI();queue()}
-    if(!independent&&encounterFromLive){encounterFromLive=false;encounter().catch(e=>vaultNotice(e.message));return}
+    if(!independent&&encounterFromLive&&encounterEntries.length){encounterFromLive=false;encounter().catch(e=>vaultNotice(e.message));return}
     catalogue().catch(e=>vaultNotice(e.message));
   };
   const SUPPLY_KEY="capsule.press.personal-supplies.v1";
