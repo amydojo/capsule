@@ -886,7 +886,10 @@ function engine(){
     #exhibition .composition.edit .relic{touch-action:none}
     #exhibition .relic.selected{z-index:40;outline:1px dashed color-mix(in srgb,var(--accent) 40%, transparent);outline-offset:-8px}
     #exhibition .composition.away .relic{opacity:.022}
-    #exhibition .relic.lifted{opacity:0!important}
+    #exhibition button{-webkit-tap-highlight-color:transparent}
+    #exhibition .relic.lifted{opacity:0!important;transition:none}
+    #exhibition .relic[hidden]{display:none}
+    #exhibition .relic:focus-visible{z-index:41}
     #exhibition .relic img{filter:none}
     #exhibition .dock,#exhibition .focusbar{position:sticky;bottom:0;background:var(--paper);padding:4px 20px max(12px,env(safe-area-inset-bottom));z-index:50}
     #exhibition .curation-row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
@@ -1045,7 +1048,7 @@ function engine(){
         const im=plates.get(current)?.querySelector("img");if(im){im.hidden=false;im.style.transform=""}
       }
       function draw(){
-        if(!focus||!live||epoch!==catalogueEpoch)return;
+        if(!focus||!live||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
         const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
         inspector.update(c,s,{...opt,...rotation,portrait:macro&&!drag?1040:undefined,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
         if(!inspector.portraitReady(c)){
@@ -1057,7 +1060,7 @@ function engine(){
       }
       function examine(detail){
         if(!current.photo.querySelector("img")){vaultNotice("Preparing portrait");return}
-        if(!inspector){if(loading){const owner=focus,target=current;setTimeout(()=>{if(focus===owner&&owner&&current===target)examine(detail)},120)}else vaultNotice("3D unavailable");return}
+        if(!inspector&&!loading){vaultNotice("3D unavailable");return}
         if(!live)rotation={retries:0,yaw:current.opt.yaw,pitch:current.opt.pitch};
         live=true;macro=detail;caption();const img=plates.get(current).querySelector("img");
         if(img)img.style.transform=macro?"scale(1.84)":"";
@@ -1075,7 +1078,7 @@ function engine(){
         if(!live&&index<nodes.length-1)vbutton("›",()=>step(1),actions).setAttribute("aria-label","Next")
       }
       function step(d){
-        current.b.classList.remove("lifted");index=E.clamp(index+d,0,nodes.length-1);current=nodes[index];current.b.classList.add("lifted");positionAll();caption()
+        if(d)current.b.classList.remove("lifted");index=E.clamp(index+d,0,nodes.length-1);current=nodes[index];current.b.classList.add("lifted");positionAll();caption()
       }
       function leave(immediate=false){
         if(!focus)return;
@@ -1085,7 +1088,13 @@ function engine(){
         for(const [n,p] of plates)if(n!==current)p.remove();
         footer.remove();layer.style.pointerEvents="none";
         const plate=plates.get(current);plate.style.transition="transform .43s cubic-bezier(.32,0,.15,1)";plate.style.transform=source(current);
-        const finish=()=>{layer.remove();if(!focus||current!==priority)current.b.classList.remove("lifted")};
+        const finish=()=>{
+          layer.remove();
+          if(!focus||current!==priority){
+            current.b.style.transition="none";current.b.classList.remove("lifted");
+            requestAnimationFrame(()=>current.b.style.transition="")
+          }
+        };
         if(immediate||reduced)finish();else setTimeout(finish,440)
       }
       museumBack.onclick=()=>leave();
@@ -1268,7 +1277,7 @@ function engine(){
       }
       if(records.size>30)throw Error("Inherited local collection capacity exceeded");
       if(Object.keys(a.curation).some(k=>!archiveKeys.has(k)))throw Error("Unknown curatorial identity");const next=[...records.values()];let nextExhibitions=exhibitions;
-      if(a.version===2&&!independent){const incoming=checkedExhibitions(a.exhibitions,archiveKeys),layouts={...exhibitions.layouts};let active=exhibitions.active;for(const [name,l] of Object.entries(incoming.layouts)){let n=name,idx=2;while(Object.hasOwn(layouts,n)&&JSON.stringify(layouts[n])!==JSON.stringify(l)){n=name.slice(0,65)+" ("+idx+++ ")";}layouts[n]=l;if(name===incoming.active&&casts.length===0)active=n;}nextExhibitions=checkedExhibitions({active,layouts});}
+      if(a.version===2&&!independent){const incoming=checkedExhibitions(a.exhibitions,archiveKeys),layouts=!casts.length&&!baseDisplayText&&!localStorage.getItem(KEY+".exhibition.020")&&!localStorage.getItem(legacyDisplayKey)?{}:{...exhibitions.layouts};let active=exhibitions.active;for(const [name,l] of Object.entries(incoming.layouts)){let n=name,idx=2;while(Object.hasOwn(layouts,n)&&JSON.stringify(layouts[n])!==JSON.stringify(l)){n=name.slice(0,65)+" ("+idx+++ ")";}layouts[n]=l;if(name===incoming.active&&casts.length===0)active=n;}nextExhibitions=checkedExhibitions({active,layouts});}
       if(importEpoch!==catalogueEpoch||!vaultIsOpen()||casts!==baseCasts||drafts!==baseDraft||vaultMeta!==baseMetadata||localStorage.getItem(KEY)!==baseRecordText||localStorage.getItem(vaultMetaKey)!==baseMetaText||localStorage.getItem(displayKey)!==baseDisplayText||exhibitions!==baseExhibitions)throw Error("Collection changed during validation; reopen and retry");
       if(!confirm("Import "+added+" new objects and preserve "+duplicate+" existing records? Existing curatorial details take precedence."))return;
       // Persist metadata first. If the manufacturing commit fails, restore the prior metadata.
