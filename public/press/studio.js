@@ -1,3 +1,4 @@
+import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
 import {MoldAtelier} from "./atelier.js";
 globalThis.MoldAtelier=MoldAtelier;
 import {SupplyLibrary,parseMeshGLB,encode64,decode64} from "./supplies/import.js";
@@ -10,17 +11,17 @@ function engine(){
  const curve=[{a:0,m:0}];let a=0,m=0,steps=600;for(let i=1;i<=steps;i++){let da=(.65+3.8*Math.pow(a,.85))*Math.pow(Math.max(0,1-a),1.28);a=clamp(a+da*7/steps);let mobility=Math.pow(Math.max(0,1-a/.64),2.4);m+=mobility/steps;curve.push({a,m})}
  const final=curve[steps].a;
  function state(f){f=clamp(f);let t=f*steps,i=Math.min(steps-1,Math.floor(t)),q=t-i,x=curve[i],y=curve[i+1],alpha=x.a+(y.a-x.a)*q,mobilityIntegral=x.m+(y.m-x.m)*q;return {f,alpha:alpha/final,mobility:Math.pow(Math.max(0,1-alpha/.64),2.4),travel:mobilityIntegral/curve[steps].m,gel:alpha>=.64,viscosity:Math.min(10000,Math.pow(1/Math.max(.025,1-alpha/.64),2.5))}}
- function phase(c,now){let f=c.duration===0?1:clamp((now-c.started)/c.duration);return c.released?"collected":f>=1?"ready":"curing"}
- function snapshot(c,now){let f=c.duration===0?1:clamp((now-c.started)/c.duration);return state(f)}
- function particles(c,s){let r=rng(c.seed),out=[];let n=Math.round(c.bubbles*45);for(let i=0;i<n;i++){let x=(r()-.5)*1.52,y=(r()-.5)*1.64,rad=.008+r()*.025,rate=.22+r()*.75;let yy=y-s.travel*rate*(1-c.density*.6);if(yy>-.85)out.push({kind:"bubble",x:x+.028*Math.sin(i+s.travel*6),y:yy,r:rad})}let n2=Math.round(c.sparkle*100);for(let i=0;i<n2;i++){let x=(r()-.5)*1.55,y=(r()-.5)*1.65,rad=.003+r()*.010;out.push({kind:"mica",x:x+.06*Math.sin(i+s.travel*4+c.stir),y:Math.min(.86,y+s.travel*(.07+r()*.15)),r:rad})}return out}
- function inclusion(o,s,c){let sign=o.kind==="bead"||o.kind==="chain"?1:o.kind==="image"?-.25:o.kind==="supply"?({heavy:1,medium:.35,light:-.2}[SupplyLibrary.get(o.assetId)?.physics.densityClass]??.1):.1;return {...o,x:clamp(o.x+.035*Math.sin(c.stir+o.x*3)*s.travel,-.66,.66),y:clamp(o.y+sign*.16*s.travel*(1-c.density*.6),-.65,.65)}}
+ function phase(c,now){if(c.version===CURE_VERSION&&c.cureRecipe)return c.released?"collected":cureSnapshot(c,now).ready?"ready":"curing";let f=c.duration===0?1:clamp((now-c.started)/c.duration);return c.released?"collected":f>=1?"ready":"curing"}
+ function snapshot(c,now){if(c.version===CURE_VERSION&&c.cureRecipe)return cureSnapshot(c,now);let f=c.duration===0?1:clamp((now-c.started)/c.duration);return state(f)}
+ function particles(c,s){let r=rng(c.seed),out=[];let n=Math.round(c.bubbles*45);for(let i=0;i<n;i++){let x=(r()-.5)*1.52,y=(r()-.5)*1.64,rad=.008+r()*.025,rate=.22+r()*.75;let yy=y-s.travel*rate*(1-c.density*.6);if(yy>-.85)out.push({kind:"bubble",x:x+.028*Math.sin(i+s.travel*6),y:yy,r:rad})}let n2=Math.round(c.sparkle*100);for(let i=0;i<n2;i++){let x=(r()-.5)*1.55,y=(r()-.5)*1.65,rad=.003+r()*.010;out.push({kind:"mica",x:x+.06*Math.sin(i+s.travel*4+c.stir),y:Math.min(.86,y+s.travel*(.07+r()*.15)),r:rad})}return s.model===CURE_VERSION?[...s.particles,...out.filter(p=>p.kind==="mica")]:out}
+ function inclusion(o,s,c){if(s.model===CURE_VERSION){const q=s.inclusions.find(p=>p.id===c.objects.indexOf(o));return q?{...o,depth:q.depth}:o}let sign=o.kind==="bead"||o.kind==="chain"?1:o.kind==="image"?-.25:o.kind==="supply"?({heavy:1,medium:.35,light:-.2}[SupplyLibrary.get(o.assetId)?.physics.densityClass]??.1):.1;return {...o,x:clamp(o.x+.035*Math.sin(c.stir+o.x*3)*s.travel,-.66,.66),y:clamp(o.y+sign*.16*s.travel*(1-c.density*.6),-.65,.65)}}
  return {clamp,rng,state,phase,snapshot,particles,inclusion,version:"matter-001-dimensionless"}
 }
 (function studio(){
  "use strict";
  const $=id=>document.getElementById(id),E=engine(),cv=$("preview"),g=cv.getContext("2d"),W=cv.width,H=cv.height;
  const KEY="capsule.press.resin.v1",molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
- const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5]}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
+ const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
@@ -79,7 +80,8 @@ function engine(){
  function currentCast(){return casts.find(c=>c.id===current)}
   function remaining(c) {
     let n = Math.max(0, c.started + c.duration - Date.now());
-    if (n <= 0) return "Ready to demold";
+    if (E.phase(c,Date.now())==="ready") return "Ready to demold";
+    if (n <= 0) return "Still hardening";
     let s = Math.ceil(n / 1000),
       h = Math.floor(s / 3600),
       m = Math.floor((s % 3600) / 60);
@@ -131,13 +133,14 @@ function engine(){
           : drafts.title.trim(),
       started: Date.now(),
       released: null,
-      version: E.version,
+      version: CURE_VERSION,
       fill: 1,
     };
     if (c.layers?.length && c.layers[c.layers.length - 1].end !== 1) {
       msg("Complete the last layer before casting.");
       return;
     }
+    c.cureRecipe=makeCureRecipe(c);
     let next = [c, ...casts];
     if (!save(next, drafts)) return;
     casts = next;
@@ -149,7 +152,7 @@ function engine(){
     if (!c || E.phase(c, Date.now()) !== "ready") return;
     let next = casts.map((x) =>
       x.id === c.id
-        ? { ...x, released: Date.now(), finalState: E.state(1) }
+        ? { ...x, released: Date.now(), finalState: E.snapshot(x,Date.now()) }
         : x,
     );
     if (!save(next)) return;
@@ -169,7 +172,7 @@ function engine(){
   function exportImage() {
     let c = currentCast();
     if (!c || !c.released) return;
-    drawScene(c, E.state(1), { mold: false, exporting: true });
+    drawScene(c, E.snapshot(c, Date.now()), { mold: false, exporting: true });
     cv.toBlob((b) => {
       if (!b) {
         msg("Image encoding failed.");
@@ -353,13 +356,13 @@ function engine(){
     if (view === "chamber") updateClock(c,s);
   }
   function updateClock(c,s){
-      last=c.id+"/"+Math.floor(s.f*60);
+      last=c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60));
       const ready = E.phase(c, Date.now()) === "ready";
       $("release").disabled = !ready;
       $("release").textContent = ready ? "Pull up to demold ↑" : "Curing";
       document.querySelector("progress").value = s.f;
       $("info").textContent =
-        remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion";
+        s.model===CURE_VERSION ? remaining(c)+" · "+s.phase+" · "+Math.round(s.temperature)+"°C" : remaining(c) + " · " + Math.round(s.alpha * 100) + "% conversion";
   }
   function change() {
     persist();
@@ -430,6 +433,7 @@ function engine(){
     const o = drafts.objects[selected];
     if (!o) return;
     edit(label(o));
+    button(o.float?"Suspension · Free":"Suspension · Held",()=>{o.float=!o.float;change();$("selection").click()},true);
     button(
       "Remove inclusion",
       () => {
@@ -752,7 +756,7 @@ function engine(){
     if (drafts.fill === start) drafts.layers = flowBackup;
     if (drafts.fill > 0.975) drafts.fill = 1;
     if (drafts.fill > start) {
-      const layer = { end: drafts.fill, pigment };
+      const layer = { end: drafts.fill, pigment, pouredAt:flowBackup?.[index]?.pouredAt??Date.now() };
       drafts.layers[index] = layer;
     }
     change();
@@ -778,7 +782,7 @@ function engine(){
     }
     drafts.layers ??= [];
     if (drafts.fill && !drafts.layers.length)
-      drafts.layers.push({ end: drafts.fill, pigment: drafts.pigment });
+      drafts.layers.push({ end: drafts.fill, pigment: drafts.pigment, pouredAt:Date.now() });
     flowBackup = clone(drafts.layers);
     animating = true;
     flow = {
@@ -944,7 +948,7 @@ function engine(){
       const c=currentCast(),s=E.snapshot(c,Date.now());
       // Keep the countdown at 1 Hz without re-rendering three optical passes
       // for every second of an overnight cure.
-      if(last!==c.id+"/"+Math.floor(s.f*60))queue();
+      if(last!==c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60)))queue();
       updateClock(c,s);
     }
   }, 1000);
