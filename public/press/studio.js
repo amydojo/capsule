@@ -225,7 +225,7 @@ function engine(){
     sheet = $("sheet"),
     fields = $("fields");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let peel=null,peelPointer=null,peelOrigin=null,releaseBusy=false;
+  let peel=null,peelPointer=null,peelOrigin=null,releaseBusy=false,peelMode=false;
   let flowBackup,
     zoom = 1,
     until = 0,
@@ -265,7 +265,7 @@ function engine(){
     queue();
   }
   function tab(name, id) {
-    peel=null;peelPointer=null;peelOrigin=null;
+    peel=null;peelPointer=null;peelOrigin=null;peelMode=false;
     if (flow) stopPour();
     sheet.close();
     selected = -1;
@@ -361,11 +361,14 @@ function engine(){
     cv.hidden = !!inspector || loading;
     oc.hidden = !inspector;
     $("home").textContent = +zoom.toFixed(1) + "×";
+    if(view!=="chamber")$("home").hidden=false;
     if (view === "chamber") updateClock(c,s);
   }
   function updateClock(c,s){
       last=c.id+"/"+(s.model===CURE_VERSION?s.hours:Math.floor(s.f*60));
       const ready = eligible(c);
+      if(ready&&!peelMode){peelMode=true;touches.clear();gesture=null;zoom=0.88;yaw=.12;pitch=-.12;queue()}
+      $("home").hidden=ready;
       $("release").disabled = !ready;
       $("release").textContent = ready ? "Release without gesture" : "Curing";
       document.querySelector("progress").hidden=ready;
@@ -843,7 +846,15 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
-    if(view==="chamber"&&inspector&&eligible(currentCast())&&peelPointer===null&&!touches.size){const p=inspector.peelPointer(e);const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);if(candidate.begin(p.x,p.y)){if(!freeze(currentCast())){candidate.end();return}peel=candidate;peelOrigin=p;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return}}
+    if(view==="chamber"&&eligible(currentCast())){
+      e.preventDefault();
+      if(peelPointer!==null||!inspector)return;
+      const p=inspector.peelPointer(e);if(!p)return;
+      const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);
+      if(!candidate.begin(p.x,p.y)){msg("Start near the silicone edge");return}
+      if(!freeze(currentCast())){candidate.end();return}
+      peel=candidate;peelOrigin=p;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return;
+    }
     if(peelPointer!==null)return;
     if (touches.size === 2 || flow || delivery) return;
     surface.setPointerCapture(e.pointerId);
@@ -875,7 +886,7 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
-    if(e.pointerId===peelPointer){const p=inspector?.peelPointer(e);if(p){peel.move(p.x+(p.x-peelOrigin.x)*.65,p.y+(p.y-peelOrigin.y)*.65);queue()}return}
+    if(view==="chamber"&&eligible(currentCast())){e.preventDefault();if(e.pointerId===peelPointer&&peelOrigin){const p=inspector?.peelPointer(e);if(p){peel.move(p.x+(p.x-peelOrigin.x)*1.4,p.y+(p.y-peelOrigin.y)*1.4);queue()}}return}
     if (!touches.has(e.pointerId) || !gesture) return;
     const a = gesture,
       o = a.o;
@@ -905,7 +916,8 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
-        if(e.pointerId===peelPointer){peel.end();peelPointer=null;peelOrigin=null;queue();return}
+        if(e.pointerId===peelPointer){peel?.end();peelPointer=null;peelOrigin=null;queue();return}
+        if(view==="chamber"&&eligible(currentCast()))return;
         if (!touches.delete(e.pointerId)) return;
         if (!touches.size) {
           if (gesture?.o) persist();
@@ -914,6 +926,7 @@ function engine(){
         }
       };
   $("release").onclick=()=>release("accessible");
+  for(const type of ["gesturestart","gesturechange","gestureend","touchmove"])surface.addEventListener(type,e=>{if(view==="chamber"&&eligible(currentCast()))e.preventDefault()},{passive:false});
   oc.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     inspector = null;
