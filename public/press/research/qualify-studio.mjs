@@ -1,0 +1,14 @@
+import {makeRecipe,snapshot} from "./studio-cure.mjs";
+const assert=(v,m)=>{if(!v)throw Error(m)};
+const base={id:"fixture",started:1000000,duration:300000,seed:123,bubbles:.6,objects:[{kind:"bead",depth:.8,float:true},{kind:"remy",depth:.06},{kind:"chain",depth:.5}],layers:[{end:.34,pouredAt:900000},{end:.67,pouredAt:950000},{end:1,pouredAt:1000000}]};
+base.cureRecipe=makeRecipe(base);
+const early=snapshot(base,base.started),mid=snapshot(base,base.started+120000),final=snapshot(base,base.started+300000);
+assert(!early.ready,"early release");assert(final.ready,"five minute gate");assert(early.layers[0].a>early.layers[2].a,"pour ages");
+assert(Math.abs(final.inclusions.find(q=>q.id===1).depth-.06)<1e-9,"held Remy");assert(Math.abs(final.inclusions.find(q=>q.id===2).depth-.5)<1e-9,"held chain");assert(final.inclusions.find(q=>q.id===0).depth<.8,"free pearl sinks");
+assert(JSON.stringify(final)===JSON.stringify(snapshot({...JSON.parse(JSON.stringify(base)),id:"reloaded"},base.started+300000)),"uncached reload");
+const kept={...base,released:base.started+300000,finalState:final};assert(JSON.stringify(snapshot(kept,base.started+3000000))===JSON.stringify(final),"freeze");
+const natural={...base,id:"natural",duration:86400000,layers:[{end:1,pouredAt:base.started}]};natural.cureRecipe=makeRecipe(natural);assert(!snapshot(natural,natural.started+3600000).ready,"natural early");assert(snapshot(natural,natural.started+86400000).ready,"natural ready");
+const instant={...base,id:"instant",duration:0};instant.cureRecipe=makeRecipe(instant);assert(snapshot(instant,instant.started).ready,"instant");
+assert(final.particles.length<early.particles.length&&final.particles.length>0,"escape and retention");
+assert(JSON.stringify(snapshot({...base,id:"bin-a"},base.started+120001))===JSON.stringify(snapshot({...base,id:"bin-b"},base.started+120020)),"time-bin deterministic");
+console.log(JSON.stringify({checks:13,pourHours:base.cureRecipe.pours.map(p=>p.at),earlyBubbles:early.particles.length,finalBubbles:final.particles.length,pearlDepth:final.inclusions.find(q=>q.id===0).depth,finalPhase:final.phase,conversion:final.alpha,midAlpha:mid.alpha},null,2));
