@@ -1070,5 +1070,13 @@ export function createStudio(canvas, queue, E) {
     if(shape==="Tag"&&Math.hypot(p.x,p.y-.805)<.10)return {bore:true,u,v,face};
     return hit&&u>=0&&u<=1&&v>=0&&v<=1&&inside(u,v)?{u,v,face}:null;
   }
-  return { update, pointer,inside,peelPointer,finishPointer,peelPoints:()=>points.map(p=>p.slice()) };
+  // A catalogue portrait is never committed while a required source image is missing.
+  function portraitReady(c){
+    return c.objects.every(o=>{
+      if(o.kind!=="image"&&o.kind!=="remy")return true;
+      const im=textures.get(o.kind==="remy"?"./remy-box.svg":o.src)?.image;
+      return !!(im && (im.naturalWidth||im.width) && im.complete!==false);
+    });
+  }
+  return { update, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
 }
