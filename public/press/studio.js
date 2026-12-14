@@ -274,7 +274,7 @@ function engine(){
     queue();
   }
   function tab(name, id) {
-    closeExhibition(); encounterPhoto=null;
+    closeExhibition(); encounterPhoto=null;delete document.body.dataset.encounter;
     finishStroke=null;finishDraft=null;finishHistory=[];finishTool=null;finishActive=false;
     $("finishCursor").hidden=true;
     peel=null;peelPointer=null;peelMode=false;
@@ -672,12 +672,13 @@ function engine(){
   #exhibition #fields{display:block;overflow:visible;max-height:none;min-height:0;height:auto;padding:0;margin:0 auto;width:100%;max-width:1100px;background:none}
   #exhibition button{font:inherit;background:none;box-shadow:none;border:0;border-radius:0;color:inherit;min-height:44px;padding:0;outline:none}
   #exhibition button:focus-visible,#exhibition input:focus-visible,#exhibition select:focus-visible,#exhibition textarea:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-  #exhibition .museum-intro{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:18px 0 22px}
+  #exhibition .museum-intro{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:18px 0 18px}
+  #exhibition .museum-intro>div:first-child{min-width:0}
   #exhibition .vault-heading{font:normal clamp(40px,9vw,94px)/.95 Georgia,serif;letter-spacing:-.065em;margin:8px 0}
   #exhibition .vault-kicker{font:10px/1.5 system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0}
   #exhibition .vault-copy{font:14px/1.6 system-ui;opacity:.75;max-width:50ch}
-  #exhibition .museum-switch{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  #exhibition .museum-switch button{font:11px/1 system-ui;letter-spacing:.08em;min-width:32px}
+  #exhibition .museum-switch{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;flex-shrink:0}
+  #exhibition .museum-switch button{font:11px/1 system-ui;letter-spacing:.08em;min-width:28px}
   #exhibition button[aria-pressed=true]{color:var(--accent);text-decoration:underline;text-underline-offset:6px}
   #exhibition .museum-tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:11px}
   #exhibition .museum-tools details{position:relative}
@@ -700,8 +701,8 @@ function engine(){
   #exhibition .editorial-piece:nth-child(3n+2) .vault-photo{width:60%;margin:-5% -4% -5% -2%}
   #exhibition .editorial-piece:nth-child(3n+3){width:85%;align-self:flex-end;margin-bottom:8%}
   #exhibition .editorial-piece:nth-child(3n+3) .vault-photo{width:59%}
-  #exhibition .solo-stage{min-height: min(71dvh,760px);display:flex;flex-direction:column;justify-content:center;touch-action:pan-y;position:relative}
-  #exhibition .solo-object{width:min(100%,560px);margin:auto;display:block;text-align:center}
+  #exhibition .solo-stage{min-height:min(55dvh,660px);display:flex;flex-direction:column;justify-content:center;touch-action:pan-y;position:relative}
+  #exhibition .solo-object{width:min(100%,49dvh,560px);margin:auto;display:block;text-align:center}
   #exhibition .solo-object .vault-photo{margin:-4% auto -6%;width:100%}
   #exhibition .solo-object .object-copy{position:relative}
   #exhibition .solo-object .object-note{margin:8px auto}
@@ -718,6 +719,7 @@ function engine(){
   #exhibition .cabinet-object .object-note{display:none}
   #exhibition .cabinet-object[aria-pressed=true]{outline:1px dashed var(--accent);outline-offset:0;text-decoration:none}
   #exhibition .arrangement{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 0}
+  #exhibition .arrangement input[type=range]{width:100%;padding:0;background:transparent}
   #exhibition .arrangement label{display:flex;flex-direction:column;font-size:10px;letter-spacing:.05em;gap:6px;min-width:100px;flex:1}
   #exhibition .arrangement input,#exhibition .arrangement select{accent-color:var(--accent);max-width:100%;color:inherit}
   #exhibition .vault-links{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:16px 0}
@@ -727,6 +729,13 @@ function engine(){
   #exhibition .vault-field input:not([type=checkbox]),#exhibition .vault-field textarea{box-sizing:border-box;display:block;width:100%;max-width:620px;background:transparent;border:0;border-bottom:1px solid #a9a096;border-radius:0;color:inherit;font:16px/1.5 system-ui;padding:10px 0;resize:vertical}
   #exhibition .vault-event{padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font:13px/1.5 system-ui;overflow-wrap:anywhere}
   #exhibition .vault-status{font:12px/1.5 system-ui;color:var(--accent)}
+  @media(max-width:540px){#exhibition .museum-intro{display:block;margin:10px 0 8px}#exhibition .museum-switch{justify-content:flex-end;gap:14px}#exhibition .museum-switch button{min-height:36px;min-width:36px}#exhibition .vault-heading{font-size:clamp(38px,10vw,54px)}#exhibition .solo-stage{min-height:min(48dvh,520px)}#exhibition .solo-object{width:min(100%,45dvh,500px)}#exhibition .solo-rail button{min-height:44px}}
+  body[data-encounter] #stage{margin:0;background:#f0eae0;border-radius:0;box-shadow:none}
+  body[data-encounter=conservation] #stage{background:#252422}
+  body[data-encounter] #surface{width:min(100cqw,96.2963cqh)}
+  body[data-encounter]:not([data-activity=finish]) #kept :is(#serial,#info,#provenance){display:none}
+  body[data-encounter]:not([data-activity=finish]) #kept #record{font:normal clamp(29px,7vw,42px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:10px 0 6px}
+  body[data-encounter] #kept #vaultFolio{margin-right:20px}
   @media(prefers-reduced-motion:reduce){#exhibition *{animation:none!important;transition:none!important}}
   `;
   document.head.append(vaultStyle);
@@ -789,7 +798,7 @@ function engine(){
   function openObject(c,opt=null,plate=null){
     const rect=plate?.getBoundingClientRect();
     tab(c.released?"vault":"chamber",c.id);
-    if(opt&&c.released){encounterPhoto=opt.env;yaw=opt.yaw;pitch=opt.pitch;angle=opt.light;zoom=opt.scale;queue();
+    if(opt&&c.released){encounterPhoto=opt.env;document.body.dataset.encounter=opt.env;yaw=opt.yaw;pitch=opt.pitch;angle=opt.light;zoom=opt.scale;queue();
       if(rect&&!reduced)requestAnimationFrame(()=>{const target=oc.getBoundingClientRect();if(target.width&&rect.width&&oc.animate){const x=rect.left+rect.width/2-target.left-target.width/2,y=rect.top+rect.height/2-target.top-target.height/2;oc.animate([{transform:"translate("+x+"px,"+y+"px) scale("+Math.min(1,rect.width/target.width)+")",opacity:.68},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"})}});
     }
   }
@@ -854,7 +863,7 @@ function engine(){
       let shelf;visible.forEach((e,i)=>{if(i%2===0)shelf=V("div","cabinet-shelf",null,cabinet);const pos=position(e.k,i%2),p=piece(e,shelf,"cabinet-object",shot(env,pos.pose),arranging?()=>{arrangeKey=e.k;catalogue()}:null);p.style.setProperty("--x",pos.x+"%");p.style.setProperty("--y",pos.y+"%");p.style.setProperty("--w",pos.w+"%");p.style.setProperty("--z",String(i%2+1));if(arranging)p.setAttribute("aria-pressed",String(e.k===arrangeKey));nodes.set(e.k,p)});
       if(arranging){
         const i=visible.findIndex(e=>e.k===arrangeKey),entry=visible[i],pos=position(entry.k,i%2),controls=V("div","arrangement",null),p=nodes.get(entry.k);
-        V("span","vault-kicker","Arrange · "+(entry.m.name||entry.c.title),controls);
+        fields.insertBefore(controls,cabinet);V("span","vault-kicker","Arrange · "+(entry.m.name||entry.c.title),controls);
         for(const [key,title,min,max] of [["x","Across",20,80],["y","Height",32,68],["w","Scale",24,76]]){const l=V("label","",title,controls),input=V("input","",null,l);input.type="range";input.min=min;input.max=max;input.value=pos[key];input.oninput=()=>{pos[key]=Number(input.value);p.style.setProperty("--"+key,pos[key]+"%")};input.onchange=()=>savePosition(entry.k,{...pos})}
         vbutton("Rotate portrait",()=>{pos.pose=(pos.pose+1)%3;if(savePosition(entry.k,pos))catalogue()},controls);
         vbutton("Examine",()=>openObject(entry.c,shot(env,pos.pose),p.querySelector(".vault-photo")),controls);
