@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./bench.css" />
   </head>
   <body>
-    <script>const layout=new URLSearchParams(location.search).get("layout");document.body.dataset.layout=["rail","graphite"].includes(layout)?layout:"rack"</script>
+    <script>const layout=new URLSearchParams(location.search).get("layout");document.body.dataset.layout=["rack","graphite"].includes(layout)?layout:"rail"</script>
     <main>
       <header>
         <strong>CAPSULE <i></i></strong><small id="mode">Resin studio</small
@@ -21,6 +21,15 @@
           <canvas id="preview" width="520" height="540" hidden></canvas
           ><canvas id="object3d" hidden aria-label="Resin specimen"></canvas>
         </div>
+        <aside id="finishRack" aria-label="Finishing instruments" hidden>
+          <button data-finish-tool="buff" aria-pressed="false"><i></i>Buff</button>
+          <button data-finish-tool="abrade" aria-pressed="false"><i></i>Abrade</button>
+          <button data-finish-tool="gild" aria-pressed="false"><i></i>Gild</button>
+          <button data-finish-tool="engrave" aria-pressed="false"><i></i>Etch</button>
+          <button data-finish-tool="stamp" aria-pressed="false"><i></i>Stamp</button>
+          <button data-finish-tool="hardware" aria-pressed="false"><i></i>Findings</button>
+        </aside>
+        <div id="finishCursor" hidden aria-hidden="true"></div>
         <div id="wand" hidden aria-hidden="true"><div></div></div><button id="home" aria-label="Reset angle and magnification">1×</button>
         <button id="lift">Lift out</button>
         <output id="status" role="status">Preparing the studio…</output>
@@ -131,7 +140,15 @@
             <progress max="1"></progress
             ><button id="release">Pull up to demold ↑</button>
           </div>
-          <div id="finish" hidden><select aria-label="Photograph finish" id="polish"><option value="polish">Polished</option><option value="satin">Satin</option><option value="frost">Frosted</option></select><button id="ring">Add ring</button><small id="finishNote">Photo only</small></div>
+          <button id="finishStart" hidden>Finish specimen ↗</button>
+          <div id="finish" hidden>
+            <div class="finish-heading"><span id="finishLabel">Surface study</span><button id="finishUndo" aria-label="Undo finish">Undo</button><button id="finishReset">Reset</button></div>
+            <div id="finishMetals" hidden aria-label="Metal"><button data-metal="gold" aria-pressed="true"><i></i>Gold</button><button data-metal="silver"><i></i>Silver</button><button data-metal="copper"><i></i>Copper</button></div>
+            <div id="finishFindings" hidden aria-label="Attachment"><button data-finding="ring">Ring</button><button data-finding="chain">Chain</button><button data-finding="drop">Pearl</button><button data-finding="clasp">Clasp</button><button data-finding="none">Off</button></div>
+            <small id="finishNote" role="status">Choose an instrument</small>
+            <div class="finish-actions"><button id="finishDone">Examine</button><button id="finishSave">Keep variant</button></div>
+            <select hidden id="polish" aria-label="Legacy photograph finish"><option value="polish">Polished</option><option value="satin">Satin</option><option value="frost">Frosted</option></select><button hidden id="ring">Add ring</button>
+          </div>
           <div class="line" id="exports">
             <button id="png">Photograph</button
             ><button id="json">Export JSON</button

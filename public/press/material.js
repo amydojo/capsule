@@ -1,3 +1,4 @@
+import {SIZE as FINISH_SIZE,field as finishField} from "./research/finishing.mjs";
 import {field,N,D} from "./research/alchemy.mjs";
 import {deform} from "./research/elastic.mjs";
 import {MoldAtelier} from "./atelier.js";
@@ -159,7 +160,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    additives:0,quick:0,volume:null,wetHeight:0,
+    additives:0,quick:0,volume:null,wetHeight:0,finishMask:null,finishOn:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -193,6 +194,7 @@ function resin() {
       `varying float radial; varying vec3 localP;
  uniform highp sampler3D volume; uniform float wetHeight,quick,additives;
  uniform float flow,opal,tag,seed,cut1,cut2;
+ uniform sampler2D finishMask; uniform float finishOn;
  uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
  uniform mat4 localView,localProjection;
@@ -225,7 +227,15 @@ function resin() {
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float cloud(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  ` +
-      shader.fragmentShader.replace(
+      shader.fragmentShader.replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+ vec2 fu=clamp(localP.xy*.45+.5,vec2(.002),vec2(.998));
+ fu.y=(fu.y+step(0.,localP.z))*.5;
+ vec4 authoredFinish=texture2D(finishMask,fu);
+ float frost=finishOn*max(0.,(authoredFinish.r-.502)*2.);
+ float polish=finishOn*max(0.,(.502-authoredFinish.r)*2.);
+ float gild=finishOn*authoredFinish.g,etch=finishOn*authoredFinish.b;
+ roughnessFactor=clamp(roughnessFactor*(1.-.65*polish)+.7*frost+.24*etch,.018,1.);
+ `).replace(
         "#include <transmission_fragment>",
         `
  vec2 p=localP.xy; if(tag>.5 && distance(p,vec2(0.,.805))<.062)discard;
@@ -247,6 +257,7 @@ function resin() {
  material.thickness=thickness*(1.+grazing*1.6+.2*vein);
  `,
             )
+            .replace("material.transmission = transmission;","material.transmission = transmission*(1.-.77*gild-.32*frost);")
             .replace(
               "material.attenuationColor = attenuationColor;",
               "material.attenuationColor = attenuationColor*pigment;",
@@ -328,6 +339,12 @@ function resin() {
    totalSpecular*=.59;
  }else totalDiffuse*=1.-.63*smoothstep(.12,.77,grazing);
  totalDiffuse+=opal*fire*fire*(.068+.065*grazing);
+ vec3 metalTone=authoredFinish.a<.25?vec3(.84,.55,.23):authoredFinish.a<.75?vec3(.67,.74,.80):vec3(.82,.35,.18);
+ totalDiffuse=mix(totalDiffuse,totalDiffuse*.62+vec3(.46,.48,.47),frost*.67);
+ totalDiffuse=mix(totalDiffuse,totalDiffuse*.43+vec3(.46),etch*.62);
+ float shine=.44+.56*pow(max(0.,dot(normal,normalize(vec3(-.5,.7,.5)))),3.);
+ totalDiffuse=mix(totalDiffuse,metalTone*shine+totalSpecular*.62,gild*.96);
+ totalSpecular*=1.+.45*polish;
  `,
       );
   };
@@ -388,6 +405,9 @@ export function createStudio(canvas, queue, E) {
   voxels.needsUpdate=true
   const glass = resin(),
     shell = add(body, new T.BufferGeometry(), glass);
+  const finishMap=new T.DataTexture(finishField(null),FINISH_SIZE,FINISH_SIZE*2,T.RGBAFormat);
+  finishMap.minFilter=finishMap.magFilter=T.LinearFilter;finishMap.needsUpdate=true;
+  glass.userData.fields.finishMask.value=finishMap;let lastFinish="";
   // A polished inside wall and rear interface contribute to the transmission pass.
   const backMat = new T.MeshStandardMaterial({
     color: 0x80716a,
@@ -453,6 +473,14 @@ export function createStudio(canvas, queue, E) {
   const ring=add(body,new T.TorusGeometry(.227,.021,18,72),standard(0xdca85c,.94,.19),0,1.034,0)
   ring.rotation.y=Math.PI/2-.13
   ring.visible=false
+  const findings=new T.Group();body.add(findings);findings.position.set(.18,1.14,.045);
+  const findingMetal=standard(0xdca85c,.94,.22),links=new T.Group(),pendant=new T.Group(),clasp=new T.Group();findings.add(links,pendant,clasp);
+  for(let j=0;j<5;j++){const link=add(links,new T.TorusGeometry(.063,.012,10,32),findingMetal,0,-.105*j,0);link.rotation.y=j%2?Math.PI/2:0;link.scale.y=1.2;}
+  const jump=add(pendant,new T.TorusGeometry(.049,.010,10,32),findingMetal,0,-.045,0);jump.rotation.y=.55;
+  add(pendant,new T.SphereGeometry(.087,24,16),new T.MeshPhysicalMaterial({color:0xf0e1d2,roughness:.21,clearcoat:.8,iridescence:.16}),0,-.18,0);
+  const hook=add(clasp,new T.TorusGeometry(.084,.018,12,40,Math.PI*1.75),findingMetal,0,-.12,0);hook.scale.y=1.55;hook.rotation.z=.48;
+  add(clasp,new T.CylinderGeometry(.014,.014,.09,10),findingMetal,.058,-.12,0).rotation.z=-.6;
+  findings.visible=false;
   const textures = new Map(),
     loader = new T.TextureLoader();
   let shape,
@@ -830,7 +858,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -962,9 +990,20 @@ export function createStudio(canvas, queue, E) {
         else if (!opal) tone.lerp(white, 0.29);
       }
     }
-    const sample=free&&c.released&&canvas.dataset.finish
-    ring.visible=!!sample&&c.mold==="Tag"&&canvas.dataset.ring==="yes"
-    ring.scale.z=1/thicknessScale
+    const sample=free&&c.released&&canvas.dataset.finish;
+    const authored=free&&c.released&&!motion&&finishing?.v===16?finishing:null;
+    const finishKey=authored?JSON.stringify(authored):"";
+    if(lastFinish!==finishKey){finishMap.image.data=finishField(authored);finishMap.needsUpdate=true;lastFinish=finishKey;}
+    u.finishOn.value=authored?1:0;
+    const kind=authored?.hardware||"none",metal=({gold:0xdca85c,silver:0xc7cdd2,copper:0xc27b53})[authored?.metal]||0xdca85c;
+    ring.material.color.setHex(metal);findingMetal.color.setHex(metal);
+    ring.visible=c.mold==="Tag"&&(kind!=="none"||!!sample&&canvas.dataset.ring==="yes");
+    ring.scale.z=1/thicknessScale;
+    findings.visible=ring.visible&&["chain","drop","clasp"].includes(kind);
+    links.visible=kind==="chain";pendant.visible=kind==="drop";clasp.visible=kind==="clasp";
+    findings.scale.z=1/thicknessScale;
+    findings.rotation.set(-pitch*.72,0,Math.sin(yaw)*.55+.32);
+
     if(sample==="satin"||sample==="frost"){
       glass.roughness=sample==="satin"?.29:.59
       glass.clearcoat=sample==="satin"?.14:.025
@@ -1020,5 +1059,16 @@ export function createStudio(canvas, queue, E) {
     }
     return hit
   }
-  return { update, pointer,inside,peelPointer,peelPoints:()=>points.map(p=>p.slice()) };
+  function finishPointer(e){
+    const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height),camera);
+    body.updateWorldMatrix(true,true);
+    const hit=ray.intersectObject(shell,false)[0];
+    let p=hit?body.worldToLocal(hit.point.clone()):null;
+    if(!p&&shape==="Tag"){const r=ray.ray.clone().applyMatrix4(body.matrixWorld.clone().invert());if(Math.abs(r.direction.z)>.001)p=r.at(-r.origin.z/r.direction.z,new V());}
+    if(!p)return null;
+    const u=p.x*.45+.5,v=p.y*.45+.5,face=p.z>=0?1:0;
+    if(shape==="Tag"&&Math.hypot(p.x,p.y-.805)<.10)return {bore:true,u,v,face};
+    return hit&&u>=0&&u<=1&&v>=0&&v<=1&&inside(u,v)?{u,v,face}:null;
+  }
+  return { update, pointer,inside,peelPointer,finishPointer,peelPoints:()=>points.map(p=>p.slice()) };
 }

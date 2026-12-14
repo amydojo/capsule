@@ -1,3 +1,4 @@
+import {blank as blankFinish,validFinish,variant as finishVariant,TOOLS as finishTools} from "./research/finishing.mjs";
 import {names,palettes,formula,seedMix,modes} from "./research/alchemy.mjs";
 import {freezeRecord,completeRelease} from "./research/release.mjs";
 import {Pull,pose,cue,touchSound,snap} from "./research/breaking.mjs";
@@ -272,6 +273,8 @@ function engine(){
     queue();
   }
   function tab(name, id) {
+    finishStroke=null;finishDraft=null;finishHistory=[];finishTool=null;finishActive=false;
+    $("finishCursor").hidden=true;
     peel=null;peelPointer=null;peelMode=false;
     if(paint)endInk({pointerId:paint.id,type:"pointercancel"})
     if (flow) stopPour();
@@ -281,9 +284,11 @@ function engine(){
     oc.dataset.ring=""
     $("ring").textContent="Add ring"
     $("polish").value="polish"
-    oc.dataset.finish=finishLab?"polish":""
+    oc.dataset.finish=""
     view = name;
     current = id || null;
+    const record=currentCast();
+    if(record?.released&&finishStudy){finishDraft=clone(record.finishing||blankFinish());finishActive=true;finishTool="abrade";}
     demold = 0;flight=null;
     pull = 0;
     angle = 0;
@@ -337,8 +342,8 @@ function engine(){
       $("cue").textContent=c.released?"Drag to examine":cue
     }
     if (c) {
-      $("finish").hidden=!finishLab||!c.released
-      $("ring").hidden=c.mold!=="Tag"
+      $("finish").hidden=true
+      $("ring").hidden=true
       $("serial").textContent = c.id;
       $("record").textContent = c.title;
       $("exports").hidden = !c.released;
@@ -362,12 +367,12 @@ function engine(){
       $("json").hidden=true;
       $("remove").hidden=true;
       $("fresh").hidden=true;
-      $("finishNote").textContent=inspector?"Photo only · Sample, not a saved pressing":"Preparing 3D sample";
+      $("finishNote").textContent=inspector?"Disposable surface study":"Preparing 3D sample";
       $("polish").disabled=!inspector;
       $("ring").disabled=!inspector;
       $("png").disabled=!inspector;
     }
-    queue();
+    finishUI(c);queue();
   }
   function render() {
     if(view==="bench"){
@@ -401,9 +406,10 @@ function engine(){
           yaw:yaw+(.12-.24)*blend+(motion?.flash||0)*.075,
           pitch:pitch+(-.38+.29)*blend,
           free: !!c.released || inspect,
+          finishing:c.released?(finishDraft||c.finishing||null):null,
           light: angle,
           pouring: animating && view === "bench",
-          moving: !!gesture || !!motion || !!paint,
+          moving: !!gesture || !!motion || !!paint || !!finishStroke,
           motion,
           stir,
           lifting,
@@ -798,6 +804,49 @@ function engine(){
   if(document.body.dataset.layout==="rail")$("stage").append($("rack"))
   $("inlay").onclick=()=>{inlay=!inlay;selectDye(inlay?null:0)}
   const finishLab=new URLSearchParams(location.search).has("finish")
+  let finishActive=false,finishDraft=null,finishTool=null,finishStroke=null,finishMetal="gold",finishHistory=[];
+  const guidance={buff:"Sweep to polish the surface",abrade:"Drag to build local frost · Repeat for opacity",gild:"Brush metallic leaf onto the surface",engrave:"Draw a fine etched line",stamp:"Tap to impress a star",hardware:"Fit a finding through the Tag bore"};
+  function finishUI(c=currentCast()){
+    const released=!!c?.released&&!study;
+    $("finishStart").hidden=!released||finishActive||finishStudy||!inspector;
+    $("finish").hidden=!released||!finishActive;
+    $("finishRack").hidden=!released||!finishActive||!inspector;
+    document.body.dataset.activity=released?(finishActive?"finish":"examine"):c?"cure":inspect?"inspect":inlay?"inlay":"mix";
+    if(!released||!finishActive)return;
+    for(const b of document.querySelectorAll("[data-finish-tool]")){b.disabled=!inspector||(b.dataset.finishTool==="hardware"&&c.mold!=="Tag");b.setAttribute("aria-pressed",String(b.dataset.finishTool===finishTool));}
+    $("finishMetals").hidden=finishTool!=="gild"&&finishTool!=="hardware";
+    $("finishFindings").hidden=finishTool!=="hardware";
+    for(const b of document.querySelectorAll("[data-metal]"))b.setAttribute("aria-pressed",String(b.dataset.metal===finishMetal));
+    for(const b of document.querySelectorAll("[data-finding]"))b.setAttribute("aria-pressed",String(b.dataset.finding===finishDraft?.hardware));
+    $("finishLabel").textContent=finishTool?({buff:"Polishing",abrade:"Abrasion",gild:"Metal leaf",engrave:"Engraving",stamp:"Signature",hardware:"Hardware"}[finishTool]):"Examination";
+    $("finishNote").textContent=inspector?(guidance[finishTool]||"Drag to rotate · Pick up a tool")+(finishStudy?" · Sample":""):"3D rendering required";
+    $("finishUndo").disabled=!finishHistory.length;$("finishReset").disabled=!finishDraft||(!finishDraft.ops.length&&finishDraft.hardware==="none");
+    $("finishSave").disabled=!inspector||!finishDraft||(!finishDraft.ops.length&&finishDraft.hardware==="none");
+    $("finishSave").textContent=finishStudy?"Export study":"Keep variant";
+    $("finishDone").textContent=finishTool?"Put away":finishStudy?"Examine":"Return";
+    $("png").disabled=!inspector;
+  }
+  function startFinishing(){const c=currentCast();if(!c?.released||!inspector)return;finishDraft=clone(c.finishing||blankFinish());finishMetal=finishDraft.metal;finishActive=true;finishTool="abrade";finishHistory=[];home();finishUI();queue();}
+  function rememberFinish(){finishHistory.push(clone(finishDraft));if(finishHistory.length>64)finishHistory.shift();}
+  function changeFinding(kind){const c=currentCast();if(!finishActive||!finishDraft||c?.mold!=="Tag")return;rememberFinish();finishDraft.hardware=kind;finishDraft.metal=finishMetal;finishUI();queue();}
+  $("finishStart").onclick=startFinishing;
+  document.querySelectorAll("[data-finish-tool]").forEach(b=>b.onclick=()=>{if(!finishActive||finishStroke||b.disabled)return;finishTool=finishTool===b.dataset.finishTool?null:b.dataset.finishTool;finishUI();queue();});
+  document.querySelectorAll("[data-metal]").forEach(b=>b.onclick=()=>{finishMetal=b.dataset.metal;if(finishTool==="hardware"&&finishDraft.hardware!=="none"){rememberFinish();finishDraft.metal=finishMetal;}finishUI();queue();});
+  document.querySelectorAll("[data-finding]").forEach(b=>b.onclick=()=>changeFinding(b.dataset.finding));
+  $("finishUndo").onclick=()=>{if(finishStroke||!finishHistory.length)return;finishDraft=finishHistory.pop();finishMetal=finishDraft.metal;finishUI();queue();};
+  $("finishReset").onclick=()=>{if(finishStroke)return;rememberFinish();finishDraft=blankFinish();finishMetal="gold";finishUI();queue();};
+  $("finishDone").onclick=()=>{if(finishStroke)return;if(finishTool){finishTool=null;}else if(!finishStudy){if(!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Discard uncommitted finishing changes?"))return;finishActive=false;finishDraft=null;finishHistory=[];}finishUI();queue();};
+  $("finishSave").onclick=()=>{if(finishStroke||!finishDraft||!validFinish(finishDraft))return;const c=currentCast();if(!c?.released)return;let next;try{next=finishVariant(c,finishDraft,uid(),Date.now());}catch(e){msg(e.message);return;}if(finishStudy){download(JSON.stringify(next,null,2),next.id+".json","application/json");msg("Study exported · Vault unchanged");return;}if(casts.length>=30){msg("Local collection is full");return;}const records=[next,...casts];if(!save(records))return;casts=records;tab("vault",next.id);msg("Finished variant kept · Original preserved");};
+  function cursorFinish(e){const r=$("stage").getBoundingClientRect(),b=$("finishCursor");b.hidden=false;b.dataset.tool=finishTool;b.style.transform="translate3d("+(e.clientX-r.left)+"px,"+(e.clientY-r.top)+"px,0)";}
+  function beginFinish(e){if(!e.isPrimary||finishStroke||!inspector||!finishDraft)return;const q=inspector.finishPointer(e);if(!q)return;
+    if(finishTool==="hardware"){if(q.bore)changeFinding(finishDraft.hardware==="none"?"ring":finishDraft.hardware);else msg("Tap the Tag bore or choose a finding");return;}
+    if(q.bore||!finishTools.includes(finishTool))return;
+    if(finishDraft.ops.length>=64){msg("Undo a stroke or keep this variant");return;}
+    rememberFinish();const op={tool:finishTool,metal:finishMetal,face:q.face,points:[[q.u,q.v]]};finishDraft.ops.push(op);finishStroke={id:e.pointerId,op};surface.setPointerCapture(e.pointerId);cursorFinish(e);queue();
+  }
+  function moveFinish(e){if(finishStroke?.id!==e.pointerId)return;cursorFinish(e);const q=inspector.finishPointer(e),op=finishStroke.op;if(!q||q.bore||q.face!==op.face||op.tool==="stamp"||op.points.length>=160)return;const last=op.points.at(-1);if(Math.hypot(q.u-last[0],q.v-last[1])>.008){op.points.push([q.u,q.v]);queue();}}
+  function endFinish(e){if(finishStroke?.id!==e.pointerId)return;finishStroke=null;$("finishCursor").hidden=true;finishUI();queue();}
+
   $("polish").onchange=()=>{oc.dataset.finish=$("polish").value;queue()}
   $("ring").onclick=()=>{
     const on=oc.dataset.ring!=="yes"
@@ -811,7 +860,7 @@ function engine(){
   }
   instruments.forEach((id,i)=>toolButton($(id),()=>selectDye(active===-2-i?null:-2-i)))
   function inkUI(){
-    $("rack").hidden=view!=="bench"
+    $("rack").hidden=view!=="bench"||inspect
     $("tray").hidden=!graphite&&!inlay
     $("pigments").hidden=!graphite&&inlay
     $("inlay").setAttribute("aria-pressed",inlay)
@@ -992,6 +1041,7 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
+    if(finishActive&&finishTool&&view==="vault"){e.preventDefault();beginFinish(e);return}
     if(view==="bench"&&!inspect&&active!==null&&inspector){e.preventDefault();beginInk(e);return}
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault();
@@ -1034,6 +1084,7 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
+    if(finishStroke){moveFinish(e);return}
     if(paint){moveInk(e);return}
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault()
@@ -1069,6 +1120,7 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
+        if(finishStroke){endFinish(e);return}
         if(paint){endInk(e);return}
         if(e.pointerId===peelPointer&&peel){
           const now=performance.now()
