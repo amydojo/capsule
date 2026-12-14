@@ -349,7 +349,7 @@ function engine(){
   function render() {
     if(view==="bench"){
       if(paint?.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+(Date.now()-paint.at)/2300)
-      const last=drafts.alchemy?.events.at(-1)
+      const last=drafts.alchemy?.events.findLast(e=>e.mix)
       if(last&&Date.now()-last.at<6600&&!reduced&&!paint){
         clearTimeout(animateInk);animateInk=setTimeout(queue,90)
       }
@@ -762,8 +762,18 @@ function engine(){
   function selectDye(i,f=null){
     if(paint)return;active=i;recipe=f;inspect=false;selected=-1;home();sync()
   }
+  const ROD=-2
+  // A browser may suppress the compatibility click immediately after a drag.
+  function toolButton(b,choose){
+    b.onpointerdown=e=>{if(e.isPrimary&&e.button===0)choose()}
+    b.onclick=e=>{if(e.detail===0)choose()}
+  }
+  toolButton($("rod"),()=>selectDye(active===ROD?null:ROD))
   function inkUI(){
-    $("mixing").textContent=active===null?"Examine":recipe?.name||names[active]
+    $("rod").setAttribute("aria-pressed",active===ROD)
+    $("rod").lastChild.nodeValue=active===ROD?"Put away":"Stir"
+    if(!paint)$("wand").hidden=true
+    $("mixing").textContent=active===null?"Hold":active===ROD?"Rod":recipe?.name||names[active]
     $("mixing").setAttribute("aria-pressed",active!==null)
     $("stir").disabled=!drafts.alchemy?.events.length
     document.querySelectorAll('[data-dye]').forEach((b,i)=>b.setAttribute("aria-pressed",!recipe&&active===i))
@@ -773,9 +783,9 @@ function engine(){
     const b=document.createElement("button")
     b.dataset.dye=v;b.style.setProperty("--dye",v);b.setAttribute("aria-label",names[i])
     $("pigments").insertBefore(b,$("stir"))
-    b.onclick=()=>selectDye(active===i&&!recipe?null:i)
+    toolButton(b,()=>selectDye(active===i&&!recipe?null:i))
   })
-  $("stir").onclick=()=>{drafts.alchemy?.events.pop();change()}
+  toolButton($("stir"),()=>{if(paint)return;drafts.alchemy?.events.pop();change()})
   function formulas(){
     const mix=drafts.alchemy&&formula(drafts.alchemy)
     if(mix)button("Save formulation",()=>{
@@ -797,11 +807,16 @@ function engine(){
     if(paint||flow||!e.isPrimary)return
     const [x,y]=xy(e),at=Date.now()
     if(!inspector.inside(x,y))return
+    if(active===ROD&&!drafts.alchemy?.events.some(e=>e.mix)){msg("Choose a pigment and tap the resin first");return}
     const a=drafts.alchemy??={v:13,mode:recipe?.mode||mode,events:[]}
     if(a.events.length>=159){msg("Undo a stroke or start a new cast");return}
     const layer=Math.max(0,(drafts.layers?.length||1)-1)
     paint={id:e.pointerId,x,y,at,layer,last:at}
     surface.setPointerCapture(e.pointerId)
+    if(active===ROD){
+      paint.rod=true;paint.last=e.timeStamp
+      showRod(e);return
+    }
     paint.timer=setTimeout(()=>{if(paint?.id===e.pointerId&&!paint.event)drop()},220)
   }
   function drop(){
@@ -810,24 +825,36 @@ function engine(){
     const e={x,y,at,layer,z:low+.68*(drafts.fill-low),q:recipe?.dose??.53,mix:recipe?.mix||seedMix(active),formulaId:recipe?.id}
     drafts.alchemy.events.push(e);paint.event=e;queue()
   }
+  function showRod(e){
+    const b=$("stage").getBoundingClientRect(),wand=$("wand")
+    wand.hidden=false
+    wand.style.transform="translate3d("+(e.clientX-b.left)+"px,"+(e.clientY-b.top)+"px,0)"
+  }
   function moveInk(e){
     if(paint?.id!==e.pointerId)return
-    const [x,y]=xy(e),now=Date.now(),p=paint
+    if(!paint.rod)return
+    showRod(e)
+    const [x,y]=xy(e),now=e.timeStamp,p=paint
     const d=Math.hypot(x-p.x,y-p.y)
-    if(d<.012)return
-    clearTimeout(p.timer)
-    if(!p.event||!p.event.path){
-      p.event={at:now,layer:p.layer,path:[[p.x,p.y,0]]}
+    if(d<.004)return
+    if(!p.event){
+      drafts.alchemy.v=14
+      p.event={at:Date.now(),layer:p.layer,rod:true,path:[[p.x,p.y,0]]}
       drafts.alchemy.events.push(p.event)
     }
-    const steps=Math.min(128-p.event.path.length,Math.ceil(d/.032))
-    for(let i=1;i<=steps;i++)p.event.path.push([p.x+(x-p.x)*i/steps,p.y+(y-p.y)*i/steps,Math.min(1,320*d/Math.max(1,now-p.last))])
-    p.x=x;p.y=y;p.last=now;queue()
+    const steps=Math.min(512-p.event.path.length,Math.ceil(d/.017))
+    if(!steps){msg("Lift the rod to continue");return}
+    const speed=Math.min(1,620*d/Math.max(1,now-p.last))
+    for(let i=1;i<=steps;i++)p.event.path.push([E.clamp(p.x+(x-p.x)*i/steps),E.clamp(p.y+(y-p.y)*i/steps),speed])
+    p.x=x;p.y=y;p.last=now
+    if(!p.refresh)p.refresh=setTimeout(()=>{p.refresh=null;queue()},32)
   }
   function endInk(e){
     if(paint?.id!==e.pointerId)return
     clearTimeout(paint.timer)
-    if(!paint.event&&e.type==="pointerup")drop()
+    clearTimeout(paint.refresh)
+    $("wand").hidden=true
+    if(!paint.rod&&!paint.event&&e.type==="pointerup")drop()
     if(paint.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+Math.max(0,Date.now()-paint.at-220)/2300)
     paint=null;change()
   }
@@ -918,7 +945,7 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
-    if(view==="bench"&&!inspect&&active!==null&&inspector){beginInk(e);return}
+    if(view==="bench"&&!inspect&&active!==null&&inspector){e.preventDefault();beginInk(e);return}
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault();
       if(peelPointer!==null||!inspector||!e.isPrimary)return;

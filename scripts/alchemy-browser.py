@@ -34,19 +34,33 @@ with sync_playwright() as runner:
     def click(i):
         page.eval_on_selector('#'+i,'b=>b.click()')
     x,y=center()
-    page.touchscreen.tap(x-30,y+15)
+    touch('Start',(x-30,y+15));touch('Move',(x+30,y));touch('End')
+    assert len(state()['draft']['alchemy']['events'])==1
     assert state()['draft']['alchemy']['events'][0]['mix'][0]==1
     tap('[aria-label=Milk]')
+    page.wait_for_function('document.querySelector("#mixing").textContent==="Milk"',timeout=8000)
     touch('Start',(x+14,y));page.wait_for_timeout(550);touch('End')
     events=state()['draft']['alchemy']['events']
     print('two deposits',events)
+    tap('#rod')
     touch('Start',(x-41,y))
-    for a,b in [(-18,-27),(16,-34),(42,-9),(30,20),(0,22)]:touch('Move',(x+a,y+b))
+    for a,b in [(-18,-27),(16,-34),(42,-9),(30,20),(0,22)]:
+        start=time.monotonic();touch('Move',(x+a,y+b))
+        page.wait_for_timeout(45)
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const g=document.querySelector("#object3d").getContext("webgl2");g.readPixels(150,150,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));r(1)})))')
+        print('move + forced readback ms', round((time.monotonic()-start)*1000))
+    if os.getenv("CAPTURES"):
+        page.screenshot(path=os.path.join(os.environ['CAPTURES'],'rod.jpg'),quality=93)
     touch('End')
+    assert state()['draft']['alchemy']['events'][:2]==events
     assert len(state()['draft']['alchemy']['events'][-1]['path'])>6
     print('stroke OK')
     tap('#stir')
     assert len(state()['draft']['alchemy']['events'])==2
+    touch('Start',(x-41,y));touch('Move',(x+24,y+7));touch('End')
+    tap('#rod')
+    assert page.inner_text('#mixing')=='Hold'
+    assert state()['draft']['alchemy']['events'][-1]['rod']
     click('supplies')
     page.once('dialog',lambda d:d.accept("Cameo"))
     page.get_by_text('Save formulation',exact=True).click()

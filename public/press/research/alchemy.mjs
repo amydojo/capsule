@@ -5,9 +5,9 @@ const sat=x=>Math.max(0,Math.min(1,x))
 export const N=112,D=14
 export function valid(a){
  const unit=n=>Number.isFinite(n)&&n>=0&&n<=1
- return a?.v===13&&modes.includes(a.mode)&&Array.isArray(a.events)&&a.events.length<=160&&a.events.every(e=>
+ return [13,14].includes(a?.v)&&modes.includes(a.mode)&&Array.isArray(a.events)&&a.events.length<=160&&a.events.every(e=>
  Number.isInteger(e.layer)&&e.layer>=0&&e.layer<3&&Number.isFinite(e.at)&&e.at>=0&&
- (e.path?Array.isArray(e.path)&&e.path.length>0&&e.path.length<=128&&e.path.every(p=>Array.isArray(p)&&p.length===3&&p.every(unit)):
+ (e.path?Array.isArray(e.path)&&e.path.length>0&&e.path.length<=(a.v===14&&e.rod?512:128)&&e.path.every(p=>Array.isArray(p)&&p.length===3&&p.every(unit)):
  unit(e.x)&&unit(e.y)&&unit(e.z)&&unit(e.q)&&Array.isArray(e.mix)&&e.mix.length===6&&e.mix.every(unit)))
 }
 export function formula(a){
@@ -25,7 +25,7 @@ export function phases(c,s,now){
  return [Math.min(1,age/9),a?.travel??0,a?.mobility??1]
  })
 }
-export function field(c,s,now,cache=null){
+export function field(c,s,now,cache=null,preview=false){
  const a=c.alchemy, mode=a.mode,ph=phases(c,s,now)
  const hybrid=mode==="blend",bloom=mode==='bloom',fine=mode==='filament',marble=mode==='marble'
  const out=new Float32Array(N*N*D*4)
@@ -33,29 +33,45 @@ export function field(c,s,now,cache=null){
  // A growing stroke can resume at its previous last sample if all earlier
  // deposits have the same age, layer boundaries and accumulated mobility.
  const tail=a.events.at(-1)
- const key=cache&&tail?.path?JSON.stringify([c.seed,mode,c.fill,c.layers,ph.map(v=>v[1]),
+ const key=cache&&tail?.path?JSON.stringify([preview,c.seed,mode,c.fill,c.layers,ph.map(v=>v[1]),
    a.events.slice(0,-1),tail.layer,a.events.filter(e=>e.mix).map(e=>sat((end-e.at)/6500))]):null
  const resume=key!==null&&cache.key===key&&tail.path.length>=cache.length&&
    JSON.stringify(tail.path.slice(0,cache.length))===cache.prefix
  const points=resume?cache.points:[]
+ const sweeps=resume?cache.sweeps:[]
+ const stride=preview?4:1
  for(let i=resume?a.events.length-1:0;i<a.events.length;i++){
  const e=a.events[i],l=e.layer
  const low=c.layers?.[l-1]?.end||0,high=c.layers?.[l]?.end??c.fill
  if(e.path){
  const path=e.path
+ const tool=a.v===14&&e.rod
+ let swept
+ if(tool){
+   swept=resume?cache.tailSweep:new Float32Array(24*24)
+   if(cache)cache.tailSweep=swept
+   if(!resume)sweeps.push({layer:l,until:points.length,area:swept})
+ }
  for(let j=resume?cache.length:1;j<path.length;j++){
  const [x,y]=path[j-1],[u,v,speed]=path[j],dx=u-x,dy=v-y
- const reach=(fine?.095:bloom?.16:hybrid?.116:.128)+speed*.033
+ const reach=tool?.082+.085*speed:(fine?.095:bloom?.16:hybrid?.116:.128)+speed*.033
+ if(tool){
+   const effort=Math.hypot(dx,dy)*speed*speed*4
+   for(let k=0;k<576;k++){
+     const r=((k%24+.5)/24-x)**2+((Math.floor(k/24)+.5)/24-y)**2
+     if(r<.053)swept[k]+=effort*(1-r/.053)**2
+   }
+ }
  for(const p of points){
  if(p.layer!==l||Math.abs(p.x-x)>reach*2.5||Math.abs(p.y-y)>reach*2.5)continue
  const xx=p.x-x,yy=p.y-y,r2=(xx*xx+yy*yy)/(reach*reach)
  if(r2>6)continue
- const w=Math.exp(-r2)*(bloom?.63:fine?1.29:hybrid?1.25:1.07)*(.79+speed*.35)
- const spin=(dx*yy-dy*xx)*w/(reach*reach)*(marble?3.5:hybrid?2.25:1.25)
+ const w=Math.exp(-r2)*(tool?(.38+.56*speed+.28*Math.sin(14*p.z)):(bloom?.63:fine?1.29:hybrid?1.25:1.07))*(.79+speed*.35)
+ const spin=(tool?.78:1)*(dx*yy-dy*xx)*w/(reach*reach)*(marble?3.5:hybrid?2.25:1.25)
  p.x=sat(p.x+dx*w-yy*spin)
  p.y=sat(p.y+dy*w+xx*spin)
  p.z=Math.max(low,Math.min(high,p.z+spin*.018))
- p.spread+=speed*w*.025
+ p.spread+=speed*w*(tool?.042:.025)
  }
  }
  continue
@@ -70,16 +86,47 @@ export function field(c,s,now,cache=null){
  r*=1+.21*Math.sin(5*angle+z*3+i)+.1*Math.cos(8*angle)
  angle+=r*(marble?6:2.5)+age*.76+z
  const dist=radius*r
+ if(j%stride){rand();continue}
  points.push({layer:l,x:e.x+Math.cos(angle)*dist,y:e.y+Math.sin(angle)*dist,
  z:Math.max(low,Math.min(high,e.z+(z*.49-.13*age-(e.mix[4]?.23:.06)*travel)*(high-low))),
- spread:0,mix:e.mix,mass:e.q*1100/count,grain:rand()})
+ spread:0,mix:e.mix,mass:e.q*1100*stride/count,grain:rand()})
  }
  }
  if(cache){
-   cache.key=key;cache.points=key?points:null;cache.length=tail?.path?.length
+   cache.sweeps=sweeps;cache.key=key;cache.points=key?points:null;cache.length=tail?.path?.length
    cache.prefix=key?JSON.stringify(tail.path):null
  }
+ // Blend only entrained mass into cells actually swept by the rod.
+ // A new deposit after a stroke has a higher index and remains separate.
+ const taken=new Float32Array(points.length)
+ for(const {layer,until,area} of sweeps){
+   const weights=area.map(v=>Math.min(1,v*1.6))
+   const covered=weights.reduce((n,v)=>n+v,0)
+   if(covered<10)continue
+   const mix=[0,0,0,0],lo=c.layers?.[layer-1]?.end||0,hi=c.layers?.[layer]?.end??c.fill
+   const blend=sat((covered-10)/158)
+   for(let i=0;i<until;i++){
+     const p=points[i];if(p.layer!==layer)continue
+     const f=(1-taken[i])*blend*(weights[Math.floor(p.y*24)*24+Math.floor(p.x*24)]||0)
+     taken[i]+=f
+     const [r,b,m,o,g,h]=p.mix
+     ;[r,b,m+h*.52,o+h*.65].forEach((v,j)=>mix[j]+=v*p.mass*f)
+   }
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+     const u=x*24/N-.5,v=y*24/N-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
+     const w=(i,j)=>weights[Math.max(0,Math.min(23,j))*24+Math.max(0,Math.min(23,i))]
+     const f=((1-b)*((1-a)*w(i,j)+a*w(i+1,j))+b*((1-a)*w(i,j+1)+a*w(i+1,j+1)))*6.28*576/(covered*N*N*Math.max(1,(hi-lo)*D))
+     if(!f)continue
+     for(let k=0;k<D;k++)if((k+.5)/D>=lo&&(k+.5)/D<hi){
+       const index=4*((k*N+y)*N+x)
+       for(let ch=0;ch<4;ch++)out[index+ch]+=mix[ch]*f
+     }
+   }
+ }
+ let index=0
  for(const p of points){
+ const fraction=1-taken[index++]
+ if(!fraction&&!p.mix[4])continue
  const x=p.x*N-.5,y=p.y*N-.5,z=p.z*(D-1)
  const [red,blue,milk,opal,gold,pearl]=p.mix
  const sigma=(fine?.62:bloom?1.45:.87)+Math.min(.9,p.spread)
@@ -87,7 +134,7 @@ export function field(c,s,now,cache=null){
  for(let k=Math.floor(z);k<=Math.ceil(z);k++){
  for(let j=Math.max(0,Math.floor(y)-r);j<=Math.min(N-1,Math.ceil(y)+r);j++)
  for(let i=Math.max(0,Math.floor(x)-r);i<=Math.min(N-1,Math.ceil(x)+r);i++){
- const f=Math.exp(-((x-i)**2+(y-j)**2)/(2*sigma*sigma))*(1-Math.abs(z-k))*p.mass/(sigma*sigma)
+ const f=Math.exp(-((x-i)**2+(y-j)**2)/(2*sigma*sigma))*(1-Math.abs(z-k))*p.mass*fraction/(sigma*sigma)
  const b=4*((k*N+j)*N+i)
  out[b]+=red*f;out[b+1]+=blue*f;out[b+2]+=(milk+pearl*.52)*f
  out[b+3]+=(opal+pearl*.65)*f

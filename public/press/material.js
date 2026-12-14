@@ -159,7 +159,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    volume:null,wetHeight:0,
+    quick:0,volume:null,wetHeight:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -191,7 +191,7 @@ function resin() {
       );
     shader.fragmentShader =
       `varying float radial; varying vec3 localP;
- uniform highp sampler3D volume; uniform float wetHeight;
+ uniform highp sampler3D volume; uniform float wetHeight,quick;
  uniform float flow,opal,tag,seed,cut1,cut2;
  uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
@@ -292,13 +292,14 @@ function resin() {
      float startZ=clamp(localP.z,-.19,-.19+.38*wetHeight);
      float path=min(1.6,.38*wetHeight/max(.05,abs(ray.z)));
      vec3 rgb=totalDiffuse;
-     for(int j=17;j>=0;j--){
-       float t=(float(j)+.5)/18.;
+     int samples=quick>.5?8:18;
+     for(int j=samples-1;j>=0;j--){
+       float t=(float(j)+.5)/float(samples);
        vec3 q=vec3(localP.xy,startZ)+ray*path*t;
        vec3 coord=vec3(q.xy*.45+.5,(q.z+.19)/.38);
        if(any(lessThan(coord,vec3(0)))||any(greaterThan(coord,vec3(1))))continue;
        vec4 m=texture(volume,coord);
-       float ds=1./max(.5,abs(ray.z));
+       float ds=(18./float(samples))/max(.5,abs(ray.z));
        rgb*=exp(-ds*(m.r*vec3(.095,1.28,.69)+m.g*vec3(1.25,.49,.09)));
        rgb+=ds*(m.r*vec3(.069,.002,.012)+m.g*vec3(.004,.025,.077));
        rgb=mix(rgb,vec3(1.05,.965,.84),1.-exp(-.51*m.b*ds));
@@ -907,14 +908,15 @@ export function createStudio(canvas, queue, E) {
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
     const u = glass.userData.fields;
+    u.quick.value=moving?1:0
     u.volume.value=voxels
     u.wetHeight.value=c.alchemy?.events.length?c.fill:0
     if(u.wetHeight.value){
       const now=Date.now()
-      const tick=c.id?s.hours:Math.floor(Math.min(6600,now-c.alchemy.events.at(-1).at)/80)
-      const key=JSON.stringify([c.seed,c.id,c.alchemy,tick,c.fill])
+      const tick=c.id?s.hours:Math.floor(Math.min(6600,now-(c.alchemy.events.findLast(e=>e.mix)?.at??0))/80)
+      const key=JSON.stringify([moving,c.seed,c.id,c.alchemy,tick,c.fill])
       if(lastVolume!==key){
-        voxels.image.data=field(c,s,now,replay);voxels.needsUpdate=true;lastVolume=key
+        voxels.image.data=field(c,s,now,replay,moving);voxels.needsUpdate=true;lastVolume=key
       }
     }
     u.modern.value = modern ? 1 : 0;

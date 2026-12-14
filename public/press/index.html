@@ -20,7 +20,7 @@
           <canvas id="preview" width="520" height="540" hidden></canvas
           ><canvas id="object3d" hidden aria-label="Resin specimen"></canvas>
         </div>
-        <button id="home" aria-label="Reset angle and magnification">1×</button>
+        <div id="wand" hidden aria-hidden="true"><div></div></div><button id="home" aria-label="Reset angle and magnification">1×</button>
         <button id="lift">Lift out</button>
         <output id="status" role="status">Preparing the studio…</output>
         <button id="selection" hidden></button>
@@ -43,8 +43,8 @@
               <option>Orb</option>
               <option>Droplet</option><option>Heart</option><option>Pebble</option><option>Petal</option><option>Shield</option><option>Capsule</option><option>Custom</option>
             </select>
-            <button id="tune" aria-label="Adjust the mix">
-              Mix <span>＋</span>
+            <button id="rod" aria-pressed="false"><i></i>Stir</button><button id="tune" aria-label="Adjust the mix">
+              Adjust
             </button>
           </div>
           <div class="line" id="pigments">
