@@ -837,7 +837,8 @@ export function createStudio(canvas, queue, E) {
       u.localView.value,
     );
     if (!enabled) return;
-    const lights = key.layers.mask;
+    const lights = key.layers.mask, photographicBackground=scene.background;
+    scene.background=null;
     key.layers.enableAll();
     renderer.setClearColor(0, 0);
     try {
@@ -850,6 +851,7 @@ export function createStudio(canvas, queue, E) {
       }
     } finally {
       key.layers.mask = lights;
+      scene.background=photographicBackground;
       renderer.setRenderTarget(null);
       renderer.setClearColor(0, 1);
       camera.layers.set(0);
