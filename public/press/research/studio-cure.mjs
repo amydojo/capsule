@@ -29,6 +29,6 @@ export function snapshot(c,now){
  let base=0,alpha=0,mobility=0,travel=0,particles=[],inclusions=[];
  for(const p of layers){alpha+=p.a*p.fraction;mobility+=p.mobility*p.fraction;travel+=p.travel*p.fraction;
  for(const q of p.particles){const depth=clamp(base+q.z*p.fraction);if(q.kind==="bubble"&&!q.escaped)particles.push({kind:q.kind,x:q.x,y:q.y,r:q.r,depth});else if(q.kind==="inclusion")inclusions.push({id:q.id,depth});}base+=p.fraction;}
- const value={model:VERSION,hours,age:quantizedAge,f:ready?1:Math.min(.999,quantizedAge/24),alpha,mobility,travel:clamp(travel/3),gel:layers.every(p=>p.mobility===0),viscosity:null,ready,phase:layers.reduce((a,p)=>p.a<a.a?p:a,layers[0]).phase,temperature:Math.max(...layers.map(p=>p.T)),particles,inclusions,layers:layers.map(p=>({at:p.at,a:p.a,phase:p.phase,temperature:p.T,rigidity:p.rigidity}))};
+ const value={model:VERSION,hours,age:quantizedAge,f:ready?1:Math.min(.999,quantizedAge/24),alpha,mobility,travel:clamp(travel/3),gel:layers.every(p=>p.mobility===0),viscosity:null,ready,phase:layers.reduce((a,p)=>p.a<a.a?p:a,layers[0]).phase,temperature:Math.max(...layers.map(p=>p.T)),particles,inclusions,layers:layers.map(p=>({at:p.at,a:p.a,...(c.alchemy?{travel:p.travel}:{}),phase:p.phase,temperature:p.T,rigidity:p.rigidity}))};
  cache.set(c.id,{key,value});if(cache.size>32)cache.delete(cache.keys().next().value);return value;
 }

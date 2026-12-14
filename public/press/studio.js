@@ -1,3 +1,4 @@
+import {names,palettes,formula,seedMix,modes} from "./research/alchemy.mjs";
 import {freezeRecord,completeRelease} from "./research/release.mjs";
 import {Pull,pose,cue,touchSound,snap} from "./research/breaking.mjs";
 import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
@@ -26,7 +27,7 @@ function engine(){
  const param=new URLSearchParams(location.search).get("study")
  const study=param==="release"
  let flight=null
- const KEY="capsule.press.resin.v1",molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
+ const KEY="capsule.press.resin.v1"+(modes.includes(new URLSearchParams(location.search).get("alchemy"))?"."+new URLSearchParams(location.search).get("alchemy"):""),molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
  const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
  let inspect=false,inspector=null,yaw=.3,pitch=-.18;
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
@@ -124,7 +125,7 @@ function engine(){
     }
   }
   function cast() {
-    if (drafts.fill < 0.99 || animating) return;
+    if (drafts.fill < 0.99 || animating || paint) return;
     if (casts.length >= 30) {
       msg("Thirty saved casts maximum in this local release.");
       return;
@@ -146,6 +147,7 @@ function engine(){
       msg("Complete the last layer before casting.");
       return;
     }
+    if(!c.layers?.length)c.layers=[{end:1,pigment:c.pigment,pouredAt:c.started}]
     c.cureRecipe=makeCureRecipe(c);
     let next = [c, ...casts];
     if (!save(next, drafts)) return;
@@ -270,6 +272,7 @@ function engine(){
   }
   function tab(name, id) {
     peel=null;peelPointer=null;peelMode=false;
+    if(paint)endInk({pointerId:paint.id,type:"pointercancel"})
     if (flow) stopPour();
     sheet.close();
     selected = -1;
@@ -302,6 +305,7 @@ function engine(){
       : c.released
         ? "Vault"
         : "Chamber";
+    if(bench&&modes.includes(studyMode))$("mode").textContent=mode
     $("archive").textContent = bench ? "Vault · " + casts.length : "Workbench";
     $("lift").hidden = !bench || !inspector || drafts.fill < 1;
     $("lift").textContent = inspect ? "Set down" : "Lift out";
@@ -316,7 +320,7 @@ function engine(){
       .forEach((el) =>
         el.setAttribute("aria-pressed", el.dataset.dye === drafts.pigment),
       );
-    updateFill();
+    inkUI();updateFill();
     $("studies").hidden=!study
 
     if(study){
@@ -343,6 +347,14 @@ function engine(){
     queue();
   }
   function render() {
+    if(view==="bench"){
+      if(paint?.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+(Date.now()-paint.at)/2300)
+      const last=drafts.alchemy?.events.at(-1)
+      if(last&&Date.now()-last.at<6600&&!reduced&&!paint){
+        clearTimeout(animateInk);animateInk=setTimeout(queue,90)
+      }
+      if(paint?.event?.mix&&paint.event.q<1){clearTimeout(animateInk);animateInk=setTimeout(queue,90)}
+    }
     const c = currentCast() || drafts,
       s = view === "bench" ? E.state(0) : (c.demoldSnapshot??E.snapshot(c, Date.now()));
     const now = performance.now(),
@@ -368,7 +380,7 @@ function engine(){
           free: !!c.released || inspect,
           light: angle,
           pouring: animating && view === "bench",
-          moving: !!gesture || !!motion,
+          moving: !!gesture || !!motion || !!paint,
           motion,
           stir,
           lifting,
@@ -409,6 +421,7 @@ function engine(){
   }
   function add(kind, extra = {}) {
     if (view !== "bench") return;
+    active=null;recipe=null;
     if (drafts.objects.length >= 8) {
       msg("Eight inclusions per casting.");
       return;
@@ -592,7 +605,7 @@ function engine(){
         else{const cv=document.createElement("canvas");cv.width=120;cv.height=84;try{drawSupplyThumb(cv,asset)}catch{cv.hidden=true}b.append(cv)}
         b.append(v);b.onclick=()=>{if(drafts.objects.length>=8){msg("Eight inclusions per casting.");return}if(personalGroup)add(asset.kind,asset);else add("supply",{assetId:asset.id,assetVersion:1});sheet.close()};grid.append(b)}
       fields.append(grid)}
-    section("Personal supplies",personal,true);
+    formulas();section("Personal supplies",personal,true);
     for(const group of ["Hardware","Jewels","Fragments","Botanicals","Miniatures"])section(group,SupplyLibrary.assets.filter(a=>a.group===group));
     if(personal.length)button("Manage personal supplies",()=>{edit("Personal supplies");personal.forEach((a,i)=>button("Remove · "+a.name,()=>{if(!confirm("Remove supply? Existing pressings will retain their embedded copy."))return;let next=personal.filter((_,j)=>i!==j);try{localStorage.setItem(SUPPLY_KEY,JSON.stringify(next));personal=next;openSupplies()}catch{msg("Storage unavailable")}},true));button("Back to supplies",openSupplies,true)},true)
   }
@@ -612,7 +625,7 @@ function engine(){
   };
 
   $("fresh").onclick = () => {
-    drafts = newDraft();
+    active=0;recipe=null;drafts = newDraft();
     persist();
     tab("bench");
   };
@@ -644,7 +657,7 @@ function engine(){
     );
   };
   $("lift").onclick = () => {
-    inspect = !inspect;
+    active=null;recipe=null;inspect = !inspect;
     home();
     sync();
   };
@@ -686,32 +699,12 @@ function engine(){
       change();
     };
   $("empty").onclick = () => {
-    if (animating) return;
+    if (animating||paint) return;
     inspect = false;
-    drafts.fill = 0;
+    delete drafts.alchemy;drafts.fill = 0;
     drafts.layers = [];
     change();
   };
-  function deposit(color) {
-    drafts.pigment = color;
-    if (
-      (drafts.fill === 1 || drafts.layers?.length === 3) &&
-      drafts.layers?.length
-    )
-      drafts.layers.at(-1).pigment = color;
-    if (drafts.layers?.length === 1 && drafts.fill === 0.33)
-      drafts.layers[0].pigment = color;
-    else if (drafts.fill > 0 && drafts.fill < 1 && drafts.layers?.length < 3)
-      msg("Ready for the next pour");
-    until = reduced ? 0 : performance.now() + 480;
-    change();
-  }
-  function stir() {
-    drafts.stir++;
-    drafts.bubbles = Math.min(1, drafts.bubbles + 0.018);
-    until = reduced ? 0 : performance.now() + 1150;
-    change();
-  }
   function limit(p) {
     return { x: E.clamp(p.x, -0.66, 0.66), y: E.clamp(p.y, -0.65, 0.65) };
   }
@@ -734,22 +727,7 @@ function engine(){
       if (d.ghost) {
         d.ghost.style.left = e.clientX + "px";
         d.ghost.style.top = e.clientY + "px";
-        if (el.id === "stir") {
-          const p = point(e),
-            a = Math.atan2(p.y, p.x);
-          if (Math.hypot(p.x, p.y) < 0.95) {
-            if (d.a !== undefined)
-              d.travel =
-                (d.travel || 0) +
-                Math.abs(Math.atan2(Math.sin(a - d.a), Math.cos(a - d.a)));
-            if (d.travel > 2.8) {
-              stir();
-              d.stirred = true;
-              d.travel = 0;
-            }
-            d.a = a;
-          }
-        }
+
       }
     };
     el.onpointercancel = () => {
@@ -767,7 +745,7 @@ function engine(){
       }
       const p = point(e);
       if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1.1) {
-        if (!d.stirred) apply(limit(p));
+        apply(limit(p));
       } else msg("Drop onto the mold");
     };
     el.onclick = (e) => {
@@ -776,18 +754,83 @@ function engine(){
   }
   for (const el of document.querySelectorAll("[data-kind]"))
     supply(el, (p) => add(el.dataset.kind, p));
-  colors.forEach((v, i) => {
-    const b = document.createElement("button");
-    b.dataset.dye = v;
-    b.style.setProperty("--dye", v);
-    b.setAttribute(
-      "aria-label",
-      ["Mint", "Lavender", "Rose", "Honey", "Blue", "Stone"][i],
-    );
-    $("pigments").insertBefore(b, $("stir"));
-    supply(b, () => deposit(v));
-  });
-  supply($("stir"), stir);
+  const studyMode=new URLSearchParams(location.search).get("alchemy")
+  const mode=modes.includes(studyMode)?studyMode:"blend"
+  const key13="capsule.press.formulations.v13"
+  let animateInk,active=0,paint=null,recipe=null,jar=[]
+  try{jar=JSON.parse(localStorage.getItem(key13)||"[]")}catch{}
+  function selectDye(i,f=null){
+    if(paint)return;active=i;recipe=f;inspect=false;selected=-1;home();sync()
+  }
+  function inkUI(){
+    $("mixing").textContent=active===null?"Examine":recipe?.name||names[active]
+    $("mixing").setAttribute("aria-pressed",active!==null)
+    $("stir").disabled=!drafts.alchemy?.events.length
+    document.querySelectorAll('[data-dye]').forEach((b,i)=>b.setAttribute("aria-pressed",!recipe&&active===i))
+  }
+  $("mixing").onclick=()=>selectDye(active===null?0:null)
+  palettes.forEach((v,i)=>{
+    const b=document.createElement("button")
+    b.dataset.dye=v;b.style.setProperty("--dye",v);b.setAttribute("aria-label",names[i])
+    $("pigments").insertBefore(b,$("stir"))
+    b.onclick=()=>selectDye(active===i&&!recipe?null:i)
+  })
+  $("stir").onclick=()=>{drafts.alchemy?.events.pop();change()}
+  function formulas(){
+    const mix=drafts.alchemy&&formula(drafts.alchemy)
+    if(mix)button("Save formulation",()=>{
+      const name=prompt("Name your formulation","Mix "+(jar.length+1))?.trim()
+      if(!name)return
+      const drops=drafts.alchemy.events.filter(e=>e.mix)
+      const dose=drops.reduce((n,e)=>n+e.q,0)/drops.length
+      const next=[{name:name.slice(0,32),id:uid(),mix,dose,mode:drafts.alchemy.mode,v:13},...jar]
+      try{localStorage.setItem(key13,JSON.stringify(next));jar=next;openSupplies()}catch{msg("Could not save formulation")}
+    },true)
+    for(const f of jar)button("Drop · "+f.name,()=>{sheet.close();selectDye(-1,f)},true)
+  }
+  function xy(e){
+    const p=point(e)
+    return [E.clamp(.5+p.x*.875*.45),E.clamp(.5-p.y*.45)]
+  }
+  function beginInk(e){
+    if(!drafts.fill){msg("Pour clear resin first");return}
+    if(paint||flow||!e.isPrimary)return
+    const [x,y]=xy(e),at=Date.now()
+    if(!inspector.inside(x,y))return
+    const a=drafts.alchemy??={v:13,mode:recipe?.mode||mode,events:[]}
+    if(a.events.length>=159){msg("Undo a stroke or start a new cast");return}
+    const layer=Math.max(0,(drafts.layers?.length||1)-1)
+    paint={id:e.pointerId,x,y,at,layer,last:at}
+    surface.setPointerCapture(e.pointerId)
+    paint.timer=setTimeout(()=>{if(paint?.id===e.pointerId&&!paint.event)drop()},220)
+  }
+  function drop(){
+    const {x,y,at,layer}=paint
+    const low=drafts.layers?.[layer-1]?.end||0
+    const e={x,y,at,layer,z:low+.68*(drafts.fill-low),q:recipe?.dose??.53,mix:recipe?.mix||seedMix(active),formulaId:recipe?.id}
+    drafts.alchemy.events.push(e);paint.event=e;queue()
+  }
+  function moveInk(e){
+    if(paint?.id!==e.pointerId)return
+    const [x,y]=xy(e),now=Date.now(),p=paint
+    const d=Math.hypot(x-p.x,y-p.y)
+    if(d<.012)return
+    clearTimeout(p.timer)
+    if(!p.event||!p.event.path){
+      p.event={at:now,layer:p.layer,path:[[p.x,p.y,0]]}
+      drafts.alchemy.events.push(p.event)
+    }
+    const steps=Math.min(128-p.event.path.length,Math.ceil(d/.032))
+    for(let i=1;i<=steps;i++)p.event.path.push([p.x+(x-p.x)*i/steps,p.y+(y-p.y)*i/steps,Math.min(1,320*d/Math.max(1,now-p.last))])
+    p.x=x;p.y=y;p.last=now;queue()
+  }
+  function endInk(e){
+    if(paint?.id!==e.pointerId)return
+    clearTimeout(paint.timer)
+    if(!paint.event&&e.type==="pointerup")drop()
+    if(paint.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+Math.max(0,Date.now()-paint.at-220)/2300)
+    paint=null;change()
+  }
   function stopPour() {
     if (!flow) return;
     const { start, pigment, index } = flow;
@@ -816,7 +859,7 @@ function engine(){
   }
   const pour = $("pour");
   function beginPour() {
-    if (flow || delivery || touches.size) return;
+    if (paint || flow || delivery || touches.size) return;
     if (drafts.fill === 1) {
       cast();
       return;
@@ -875,6 +918,7 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
+    if(view==="bench"&&!inspect&&active!==null&&inspector){beginInk(e);return}
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault();
       if(peelPointer!==null||!inspector||!e.isPrimary)return;
@@ -916,6 +960,7 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
+    if(paint){moveInk(e);return}
     if(view==="chamber"&&eligible(currentCast())){
       e.preventDefault()
       if(e.pointerId===peelPointer&&peel){peel.move(e.clientX,e.clientY);if(peel.step(performance.now()))release("gesture");queue()}
@@ -950,6 +995,7 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
+        if(paint){endInk(e);return}
         if(e.pointerId===peelPointer&&peel){
           const now=performance.now()
           if(e.type==="pointerup"){
@@ -1021,7 +1067,12 @@ function engine(){
     else release("accessible")
   }
   if(study)resetStudy()
-  if(!study){load();tab("bench")}
+  if(!study){load()
+    if(modes.includes(studyMode)){
+      if(!localStorage.getItem(KEY)){drafts=newDraft();drafts.fill=1;drafts.layers=[];drafts.duration=0;drafts.seed=8731}
+      $("mode").dataset.study=mode
+    }
+    tab("bench")}
 
   import("./material.js")
     .then(({ createStudio }) => {

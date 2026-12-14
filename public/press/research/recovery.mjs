@@ -1,3 +1,4 @@
+import {valid} from "./alchemy.mjs";
 // Recovery validates, never migrates. The original JSON is the record.
 export function validatePressing(c,{molds,validShape,getSupply,parseModel}){
  const fail=m=>{throw Error("Invalid pressing: "+m)},num=(x,a,b)=>typeof x==="number"&&Number.isFinite(x)&&x>=a&&x<=b,plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
@@ -28,6 +29,7 @@ export function validatePressing(c,{molds,validShape,getSupply,parseModel}){
  for(const q of s.particles)if(!plain(q)||q.kind!=="bubble"||!num(q.depth,0,1)||!num(q.x,-1,1)||!num(q.y,-1,1)||!num(q.r,0,.1))fail("snapshot bubble");
  for(const p of s.layers)if(!plain(p)||!num(p.a,0,1)||!num(p.rigidity,0,1)||!num(p.temperature,0,100)||!num(p.at,0,r.sealHour))fail("snapshot layer");
  }
+ if(c.alchemy&&!valid(c.alchemy))fail("material composition");
  return c;
 }
 export function equivalent(a,b){const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;return JSON.stringify(stable(a))===JSON.stringify(stable(b));}

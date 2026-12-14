@@ -1,3 +1,4 @@
+import {field,N,D} from "./research/alchemy.mjs";
 import {deform} from "./research/elastic.mjs";
 import {MoldAtelier} from "./atelier.js";
 import {SupplyLibrary,parseMeshGLB,decode64} from "./supplies/import.js";
@@ -158,6 +159,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
+    volume:null,wetHeight:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -189,6 +191,7 @@ function resin() {
       );
     shader.fragmentShader =
       `varying float radial; varying vec3 localP;
+ uniform highp sampler3D volume; uniform float wetHeight;
  uniform float flow,opal,tag,seed,cut1,cut2;
  uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
@@ -281,6 +284,30 @@ function resin() {
      else totalDiffuse=throughPlane(rearFilm,heights.x,direction,totalDiffuse,side);
    }
    totalDiffuse=mix(totalDiffuse,bare,wall*smoothstep(.18,.58,abs(localView[2].z)));
+   if(wetHeight>0.){
+     vec3 vRay=refract(normalize(-vViewPosition),normal,1./1.493);
+     mat3 mv=mat3(localView);
+     vec3 ray=transpose(mv)*vRay;
+     ray.z/=dot(mv[2],mv[2]);
+     float startZ=clamp(localP.z,-.19,-.19+.38*wetHeight);
+     float path=min(1.6,.38*wetHeight/max(.05,abs(ray.z)));
+     vec3 rgb=totalDiffuse;
+     for(int j=17;j>=0;j--){
+       float t=(float(j)+.5)/18.;
+       vec3 q=vec3(localP.xy,startZ)+ray*path*t;
+       vec3 coord=vec3(q.xy*.45+.5,(q.z+.19)/.38);
+       if(any(lessThan(coord,vec3(0)))||any(greaterThan(coord,vec3(1))))continue;
+       vec4 m=texture(volume,coord);
+       float ds=1./max(.5,abs(ray.z));
+       rgb*=exp(-ds*(m.r*vec3(.095,1.28,.69)+m.g*vec3(1.25,.49,.09)));
+       rgb+=ds*(m.r*vec3(.069,.002,.012)+m.g*vec3(.004,.025,.077));
+       rgb=mix(rgb,vec3(1.05,.965,.84),1.-exp(-.51*m.b*ds));
+       vec3 nacre=.57+.37*cos(vec3(.1,2.,4.1)+normal.x*5.+m.a*6.+q.z*12.);
+       rgb=mix(rgb,nacre,1.-exp(-m.a*.72));
+       if(m.a>.72)rgb=mix(rgb,vec3(1.3,.69,.12),smoothstep(.72,.95,m.a));
+     }
+     totalDiffuse=rgb;
+   }
    totalSpecular*=.59;
  }else totalDiffuse*=1.-.63*smoothstep(.12,.77,grazing);
  totalDiffuse+=opal*fire*fire*(.068+.065*grazing);
@@ -337,6 +364,11 @@ export function createStudio(canvas, queue, E) {
     body = new T.Group();
   scene.add(root);
   root.add(tray, body);
+  const replay={}
+  let lastVolume=""
+  const voxels=new T.Data3DTexture(new Uint8Array(N*N*D*4),N,N,D)
+  voxels.minFilter=voxels.magFilter=T.LinearFilter
+  voxels.needsUpdate=true
   const glass = resin(),
     shell = add(body, new T.BufferGeometry(), glass);
   // A polished inside wall and rear interface contribute to the transmission pass.
@@ -747,7 +779,6 @@ export function createStudio(canvas, queue, E) {
   function expose(width, enabled) {
     const u = glass.userData.fields;
     u.suspended.value = enabled ? 1 : 0;
-    if (!enabled) return;
     camera.updateMatrixWorld();
     u.localView.value.multiplyMatrices(
       camera.matrixWorldInverse,
@@ -757,6 +788,7 @@ export function createStudio(canvas, queue, E) {
       camera.projectionMatrix,
       u.localView.value,
     );
+    if (!enabled) return;
     const lights = key.layers.mask;
     key.layers.enableAll();
     renderer.setClearColor(0, 0);
@@ -782,7 +814,7 @@ export function createStudio(canvas, queue, E) {
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
-    const width = fast ? 390 : 780;
+    const width = fast && c.alchemy ? 312 : fast ? 390 : 780;
     if (canvas.width !== width)
       renderer.setSize(width, (width * 540) / 520, false);
     if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
@@ -875,6 +907,16 @@ export function createStudio(canvas, queue, E) {
     body.updateWorldMatrix(true, false);
     inverse.copy(body.matrixWorld).invert();
     const u = glass.userData.fields;
+    u.volume.value=voxels
+    u.wetHeight.value=c.alchemy?.events.length?c.fill:0
+    if(u.wetHeight.value){
+      const now=Date.now()
+      const tick=c.id?s.hours:Math.floor(Math.min(6600,now-c.alchemy.events.at(-1).at)/80)
+      const key=JSON.stringify([c.seed,c.id,c.alchemy,tick,c.fill])
+      if(lastVolume!==key){
+        voxels.image.data=field(c,s,now,replay);voxels.needsUpdate=true;lastVolume=key
+      }
+    }
     u.modern.value = modern ? 1 : 0;
     u.cloudiness.value = milk ? 0.81 : opal ? 0.25 : 0;
     glass.clearcoat = modern ? 0.48 : 1;
@@ -937,5 +979,16 @@ export function createStudio(canvas, queue, E) {
     };
   }
   function peelPointer(e){const b=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),camera);const local=ray.ray.applyMatrix4(root.matrixWorld.clone().invert());if(Math.abs(local.direction.z)<1e-6)return null;const p=local.at((.24*thicknessScale-local.origin.z)/local.direction.z,new V());return Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;}
-  return { update, pointer,peelPointer,peelPoints:()=>points.map(p=>p.slice()) };
+  function inside(u,v){
+    if(!points)return false
+    const x=(u-.5)/.45,y=(v-.5)/.45
+    if(shape==="Tag"&&Math.hypot(x,y-.805)<.062)return false
+    let hit=false
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const [a,b]=points[i],[c,d]=points[j]
+      if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit
+    }
+    return hit
+  }
+  return { update, pointer,inside,peelPointer,peelPoints:()=>points.map(p=>p.slice()) };
 }

@@ -613,3 +613,7 @@ dialog::backdrop {
 
 #photoStudy{font-size:14px;padding:0 18px;color:var(--ink)}
 .study #cue{padding:14px 0 4px}
+#mixing{font-size:23px;letter-spacing:-.04em;color:var(--red);max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mixing[aria-pressed=false]{color:var(--ink);font-size:17px}
+#mixing:after{content:" ×";font-size:14px}
+#mixing[aria-pressed=false]:after{content:""}
