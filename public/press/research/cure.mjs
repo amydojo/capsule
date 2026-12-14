@@ -32,7 +32,7 @@ export function simulate(recipe, hours) {
     const velocity=2*(1150-q.density)*9.81*radius*radius/(9*viscosity);
     const displacement=clamp(velocity*3600*h/(thickness/1000),-.25,.25);
     q.z=clamp(q.z+displacement,0,1);
-    if(q.kind==="bubble"&&q.z>=1&&i===pours.length-1)q.escaped=true;
+    if(q.kind==="bubble"&&q.z>=1&&!pours.slice(i+1).some(next=>next.at<=time+1e-10))q.escaped=true;
    }
   }
   time+=h;
