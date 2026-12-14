@@ -28,6 +28,7 @@ function engine(){
  const param=new URLSearchParams(location.search).get("study")
  const study=param==="release"
  const finishStudy=!study&&new URLSearchParams(location.search).has("finish")&&!new URLSearchParams(location.search).has("workbench")
+ const vaultStudy=["empty","single","collection"].includes(new URLSearchParams(location.search).get("vaultStudy"))&&!study&&!finishStudy?new URLSearchParams(location.search).get("vaultStudy"):null;
  let flight=null
  const KEY="capsule.press.resin.v1"+(modes.includes(new URLSearchParams(location.search).get("alchemy"))?"."+new URLSearchParams(location.search).get("alchemy"):""),molds=MoldAtelier.names,materials=["Clear","Milk","Opal"],colors=["#b8d2cb","#cbb8e2","#efb5b9","#d9bf8c","#93b0d3","#d5d3c8"];
  const newDraft=()=>({title:"Untitled pressing",mold:"Tag",profile:"Classic",material:"Clear",pigment:colors[5],density:.24,sparkle:.15,bubbles:.25,stir:0,fill:.33,layers:[{end:.33,pigment:colors[5],pouredAt:Date.now()}],seed:Math.floor(Math.random()*4294967296),objects:[],duration:300000});
@@ -35,7 +36,7 @@ function engine(){
  let drafts=newDraft(),casts=[],selected=-1,view="bench",current=null,angle=0,animating=false,storageOK=true,raf=0,photoCache=new Map();
  const clone=x=>JSON.parse(JSON.stringify(x));function msg(t){clearTimeout(timer);$("status").textContent=t;timer=setTimeout(()=>$("status").textContent="",2700)}
  function load(){try{let v=JSON.parse(localStorage.getItem(KEY)||"null");if(v?.version===1){casts=Array.isArray(v.casts)?v.casts:[];if(v.draft)drafts=v.draft}}catch{storageOK=false;msg("Local storage could not be read. New casts require storage access.")}}
- function save(nextCasts=casts,nextDraft=drafts){if(study||finishStudy)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
+ function save(nextCasts=casts,nextDraft=drafts){if(study||finishStudy||vaultStudy)return true;try{localStorage.setItem(KEY,JSON.stringify({version:1,casts:nextCasts,draft:nextDraft}));storageOK=true;return true}catch(e){storageOK=false;msg("Storage unavailable or full. Export existing relics or remove unused casts before continuing.");return false}}
  function persist(){save()}
  function uid(){return "P-"+Date.now().toString(36).toUpperCase()+"-"+Math.floor(Math.random()*1679616).toString(36).toUpperCase().padStart(4,"0")}
  function rectPath(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
@@ -604,7 +605,7 @@ function engine(){
   const vaultMetaKey=KEY+".curation.018";
   let catalogueEpoch=0, portraitDB, vaultFilter="All objects";
   let vaultMeta=Object.create(null);
-  try {const v=JSON.parse(localStorage.getItem(vaultMetaKey)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))vaultMeta=Object.assign(Object.create(null),v);}catch{}
+  try {const v=vaultStudy?{}:JSON.parse(localStorage.getItem(vaultMetaKey)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))vaultMeta=Object.assign(Object.create(null),v);}catch{}
   const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
   async function vaultKey(c){
     const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(canonical(c))));
@@ -619,6 +620,7 @@ function engine(){
   function readCurate(k){try{return curate(vaultMeta[k]||emptyCurate())}catch{return emptyCurate()}}
   function keepCurate(k,v){
     const next=Object.assign(Object.create(null),vaultMeta,{[k]:curate(v)});
+    if(vaultStudy){vaultMeta=next;return true;}
     try{localStorage.setItem(vaultMetaKey,JSON.stringify(next));vaultMeta=next;return true;}
     catch{msg("Curatorial changes not saved · storage unavailable");return false;}
   }
@@ -682,7 +684,7 @@ function engine(){
     ++catalogueEpoch;clearPortraitUrls();sheet.dataset.vault=name;
     edit(name);return catalogueEpoch;
   }
-  sheet.addEventListener("close",()=>{++catalogueEpoch;clearPortraitUrls();delete sheet.dataset.vault;queue()});
+  sheet.addEventListener("close",()=>{++catalogueEpoch;clearPortraitUrls();delete sheet.dataset.vault;queue();if(vaultStudy&&view==="bench"&&!sheet.open)catalogue().catch(e=>msg(e.message))});
   function portraitImage(plate,blob){
     const url=URL.createObjectURL(blob);portraitUrls.add(url);
     const im=document.createElement("img");im.alt="Rendered photograph of the original artifact";im.decoding="async";im.loading="lazy";im.src=url;plate.replaceChildren(im);
@@ -722,10 +724,9 @@ function engine(){
     const released=casts.filter(c=>c.released),activeCasts=casts.filter(c=>!c.released);
     V("p","vault-copy",released.length===1?"One object, preserved.":released.length+" objects, preserved.");
     const nav=V("div","vault-links",null);
-    vbutton("Workbench",()=>tab("bench"),nav);
-    vbutton("Export collection",()=>exportCollection(),nav);
-    vbutton("Import collection",()=>archiveFile.click(),nav);
-    vbutton("Recover single pressing",()=>$("importRecord").click(),nav);
+    vbutton(vaultStudy?"Return to real studio":"Workbench",()=>vaultStudy?location.assign(location.pathname):tab("bench"),nav);
+    if(vaultStudy)V("p","vault-kicker","Disposable specimen study · No collection writes");
+    else{vbutton("Export collection",()=>exportCollection(),nav);vbutton("Import collection",()=>archiveFile.click(),nav);vbutton("Recover single pressing",()=>$("importRecord").click(),nav);}
     const status=V("p","vault-status","");
     const filters=V("div","vault-links",null);
     const grid=V("div","vault-plates",null);
@@ -779,12 +780,12 @@ function engine(){
     if(c.finishParent){const parent=casts.find(x=>x.id===c.finishParent);item("Recorded parent",c.finishParent+(parent?"":" · not in this collection"));if(parent)vbutton("Open parent",()=>folio(parent),p)}
     for(const child of casts.filter(x=>x.finishParent===c.id))vbutton("Finished descendant · "+child.id,()=>folio(child),p);
     const actions=V("div","vault-links",null);
-    vbutton("Begin from this recipe",()=>reuseRecipe(c),actions);
+    if(!vaultStudy)vbutton("Begin from this recipe",()=>reuseRecipe(c),actions);
     vbutton("Export original JSON",()=>download(JSON.stringify(c,null,2),c.id+".json","application/json"),actions);
     await portraitFor(c,k,plate,epoch);
   }
   function reuseRecipe(c){
-    if(study||finishStudy||viewBusy())return;
+    if(study||finishStudy||vaultStudy||viewBusy())return;
     if(!confirm("Replace the current unsealed draft with a new independent recipe? The original artifact stays unchanged."))return;
     const next=newDraft();
     for(const key of ["mold","profile","customShape","material","pigment","density","sparkle","bubbles","stir","objects","duration","seed","fill","layers","alchemy"])if(c[key]!==undefined)next[key]=clone(c[key]);
@@ -809,7 +810,7 @@ function engine(){
   archiveFile.onchange=async()=>{
     try{
       const f=archiveFile.files[0];if(!f)return;
-      if(study||finishStudy)throw Error("Collection import is unavailable in a disposable study");
+      if(study||finishStudy||vaultStudy)throw Error("Collection import is unavailable in a disposable study");
       const importEpoch=catalogueEpoch,baseCasts=casts,baseDraft=drafts,baseMetadata=vaultMeta,baseRecordText=localStorage.getItem(KEY),baseMetaText=localStorage.getItem(vaultMetaKey);
       if(f.size>120000000)throw Error("Archive too large");
       const a=JSON.parse(await f.text());
@@ -1039,7 +1040,7 @@ function engine(){
   const guidance={buff:"Sweep to polish the surface",abrade:"Drag to build local frost · Repeat for opacity",gild:"Brush metallic leaf onto the surface",engrave:"Draw a fine etched line",stamp:"Tap to impress a star",hardware:"Fit a finding through the Tag bore"};
   function finishUI(c=currentCast()){
     const released=!!c?.released&&!study;
-    $("finishStart").hidden=!released||finishActive||finishStudy||!inspector;
+    $("finishStart").hidden=!released||finishActive||finishStudy||!!vaultStudy||!inspector;
     $("finish").hidden=!released||!finishActive;
     $("finishRack").hidden=!released||!finishActive||!inspector;
     document.body.dataset.activity=released?(finishActive?"finish":"examine"):c?"cure":inspect?"inspect":inlay?"inlay":"mix";
@@ -1440,12 +1441,38 @@ function engine(){
   document.body.classList.toggle("finish-study",finishStudy)
   if(study)resetStudy()
   else if(finishStudy)resetFinishStudy()
-  if(!study&&!finishStudy){load()
+  if(!study&&!finishStudy&&!vaultStudy){load()
     if(modes.includes(studyMode)){
       if(!localStorage.getItem(KEY)){drafts=newDraft();drafts.fill=1;drafts.layers=[];drafts.duration=0;drafts.seed=8731}
       $("mode").dataset.study=mode
     }
     tab("bench")}
+
+  function vaultSpecimen(id,title,mold,material,seed,objects,pigment){
+    const started=1700000000000+seed;
+    const c={...newDraft(),id,title,mold,material,seed,objects,pigment,started,released:null,duration:0,fill:1,layers:[{end:1,pigment,pouredAt:started}],renderer:"press-008",version:CURE_VERSION};
+    c.cureRecipe=makeCureRecipe(c);
+    const frozen=freezeRecord(c,E.snapshot(c,started));
+    const kept=frozen&&completeRelease(frozen,started+1);
+    if(!kept)throw Error("Vault specimen could not be released");
+    return validateRecord(kept,validationOptions());
+  }
+  function resetVaultStudy(){
+    const obj=(kind,x,y,size,depth,rot=0)=>({kind,x,y,size,depth,rot});
+    if(vaultStudy==="empty")casts=[];
+    else{
+      const original=vaultSpecimen("P-VAULT018-001","Remy, suspended","Tag","Clear",8731,[obj("remy",-.12,-.11,1.06,.06,-7),obj("chain",.07,.15,1.04,.5,-31),obj("bead",.26,.14,1.02,.94)],"#d5d3c8");
+      casts=[original];
+      if(vaultStudy==="collection"){
+        const finished=finishVariant(original,{v:16,ops:[{tool:"gild",metal:"gold",face:1,points:[[.18,.25],[.2,.42],[.22,.56]]}],hardware:"ring",metal:"gold"},"P-VAULT018-002",original.released+1);
+        casts=[validateRecord(finished,validationOptions()),original,vaultSpecimen("P-VAULT018-003","Pearl in milk","Pebble","Milk",8732,[obj("bead",0,0,1.5,.7)],"#efb5b9"),vaultSpecimen("P-VAULT018-004","Blue hour","Orb","Opal",8733,[obj("eye",0,-.12,1.1,.5)],"#93b0d3"),vaultSpecimen("P-VAULT018-005","A small orbit","Droplet","Clear",8734,[obj("chain",0,.1,1.25,.45,-21)],"#b8d2cb")];
+      }
+    }
+    $("fresh").hidden=true;$("remove").hidden=true;
+    tab(casts.length?"vault":"bench",casts[0]?.id);
+    catalogue().catch(e=>msg(e.message));
+  }
+  if(vaultStudy)resetVaultStudy();
 
   import("./material.js")
     .then(({ createStudio }) => {
