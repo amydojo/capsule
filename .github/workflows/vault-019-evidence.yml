@@ -1,0 +1,67 @@
+name: VAULT 019 mobile evidence
+on:
+  push:
+    branches: [experiment/vault-019]
+    paths: ['public/press/**', '.github/workflows/vault-019-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare native renderer and browser
+        run: |
+          npm install --prefix /tmp/capsule-qualification --no-audit --no-fund three@0.180.0 playwright@1.56.1
+          mkdir -p public/press/vendor evidence
+          cp /tmp/capsule-qualification/node_modules/three/build/three.{core,module}.min.js public/press/vendor/
+          python3 -m http.server 8123 --directory public > /tmp/capsule-http.log 2>&1 &
+      - name: Capture real mobile viewport
+        run: |
+          cat > /tmp/capsule-qualification/verify.mjs <<'JS'
+          import {chromium} from 'playwright';
+          import {existsSync,writeFileSync} from 'node:fs';
+          const browser=await chromium.launch({headless:true,executablePath:existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+          const report=[];
+          try {
+            const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+            const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            for(const dir of ['A','B','C']){
+              const start=Date.now();await page.goto('http://127.0.0.1:8123/press/?vaultStudy=collection&exhibition='+dir);
+              await page.locator('#exhibition').waitFor({state:'visible'});
+              const expected=dir==='B'?1:5;
+              await page.waitForFunction(n=>document.querySelectorAll('#exhibition .vault-photo img').length===n,expected,{timeout:100000});
+              await page.waitForFunction(()=>[...document.querySelectorAll('#exhibition .vault-photo img')].every(x=>x.complete&&x.naturalWidth>0));
+              await page.screenshot({path:'evidence/'+dir+'-mobile.png',fullPage:false});
+              report.push({dir,portraits:expected,elapsedMs:Date.now()-start,viewport:[390,844],scrollHeight:await page.locator('#exhibition').evaluate(e=>e.scrollHeight),canvasCount:await page.locator('canvas').count()});
+              if(dir==='B'){
+                await page.getByRole('button',{name:'Next ›',exact:true}).click();
+                await page.waitForFunction(()=>document.querySelector('#exhibition .solo-index')?.textContent.startsWith('02'));
+                await page.waitForSelector('#exhibition .vault-photo img');await page.getByRole('button',{name:'Another angle'}).click();
+                await page.waitForSelector('#exhibition .vault-photo img');await page.screenshot({path:'evidence/B-second-angle.png'});
+              }
+              if(dir==='C'){
+                await page.getByRole('button',{name:'Arrange',exact:true}).click();await page.locator('.arrangement input').first().waitFor();
+                await page.locator('.arrangement input').first().fill('45');await page.locator('.arrangement input').first().dispatchEvent('change');
+                await page.getByRole('button',{name:'Finish arrangement'}).click();await page.waitForFunction(()=>document.querySelectorAll('#exhibition .vault-photo img').length===5);
+                await page.screenshot({path:'evidence/C-arranged.png'});
+              }
+              await page.locator('#exhibition button[aria-label^="Examine "]').first().click();
+              await page.locator('#exhibition').waitFor({state:'hidden'});
+              await page.locator('#object3d').waitFor({state:'visible'});
+              await page.screenshot({path:'evidence/'+dir+'-encounter.png'});
+              await page.getByRole('button',{name:'Accession folio'}).click();
+              await page.locator('#exhibition[data-vault="Folio"]').waitFor({state:'visible'});
+              await page.getByRole('button',{name:'Collection',exact:true}).click();
+              await page.locator('#exhibition[data-vault="Catalogue"]').waitFor({state:'visible'});
+            }
+            if(errors.length)throw Error(errors.join('; '));
+          } finally {writeFileSync('evidence/report.json',JSON.stringify(report,null,2));await browser.close()}
+          JS
+          node /tmp/capsule-qualification/verify.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vault-019-rendered-evidence
+          path: evidence/
