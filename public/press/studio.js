@@ -692,7 +692,8 @@ function engine(){
     const cached=await cachePortrait(cacheKey);
     if(epoch!==catalogueEpoch||!sheet.open)return;
     if(cached instanceof Blob){portraitImage(plate,cached);return}
-    if(!inspector||!c.renderer){plate.textContent="Portrait unavailable";return}
+    for(let i=0;loading&&i<25;i++){if(epoch!==catalogueEpoch||!sheet.open)return;await new Promise(r=>setTimeout(r,120))}
+    if(!inspector){plate.textContent="Portrait unavailable";return}
     const s=c.demoldSnapshot??c.finalState;
     if(!s){plate.textContent="Historical render unavailable";return}
     try{
@@ -734,7 +735,7 @@ function engine(){
     const choices=["All objects","Favorites",...new Set(entries.flatMap(e=>e.m.collections).map(n=>"Collection: "+n))];
     if(!choices.includes(vaultFilter))vaultFilter="All objects";
     for(const name of choices){const n=vbutton(name,()=>{vaultFilter=name;catalogue()},filters);n.setAttribute("aria-pressed",String(name===vaultFilter))}
-    const visible=entries.filter(({m})=>vaultFilter==="All objects"||vaultFilter==="Favorites"&&m.favorite||m.collections.includes(vaultFilter.slice(12)));
+    const visible=entries.filter(({m})=>vaultFilter==="All objects"||(vaultFilter==="Favorites"?m.favorite:m.collections.includes(vaultFilter.slice(12))));
     grid.classList.toggle("single",visible.length===1);
     if(!visible.length){const e=V("div","vault-empty",null,grid);V("h2","","Nothing preserved here yet.",e);V("p","vault-copy","What you make becomes part of this collection.",e)}
     const jobs=[];
@@ -783,6 +784,7 @@ function engine(){
     await portraitFor(c,k,plate,epoch);
   }
   function reuseRecipe(c){
+    if(study||finishStudy||viewBusy())return;
     if(!confirm("Replace the current unsealed draft with a new independent recipe? The original artifact stays unchanged."))return;
     const next=newDraft();
     for(const key of ["mold","profile","customShape","material","pigment","density","sparkle","bubbles","stir","objects","duration","seed","fill","layers","alchemy"])if(c[key]!==undefined)next[key]=clone(c[key]);
@@ -807,6 +809,8 @@ function engine(){
   archiveFile.onchange=async()=>{
     try{
       const f=archiveFile.files[0];if(!f)return;
+      if(study||finishStudy)throw Error("Collection import is unavailable in a disposable study");
+      const importEpoch=catalogueEpoch,baseCasts=casts,baseDraft=drafts,baseMetadata=vaultMeta,baseRecordText=localStorage.getItem(KEY),baseMetaText=localStorage.getItem(vaultMetaKey);
       if(f.size>120000000)throw Error("Archive too large");
       const a=JSON.parse(await f.text());
       if(a?.format!=="CAPSULE_COLLECTION"||a.version!==1||!Array.isArray(a.records)||a.records.length>30||!a.curation||typeof a.curation!=="object"||Array.isArray(a.curation))throw Error("Unsupported archive");
@@ -823,6 +827,7 @@ function engine(){
       }
       if(records.size>30)throw Error("Inherited local collection capacity exceeded");
       const next=[...records.values()];
+      if(importEpoch!==catalogueEpoch||!sheet.open||casts!==baseCasts||drafts!==baseDraft||vaultMeta!==baseMetadata||localStorage.getItem(KEY)!==baseRecordText||localStorage.getItem(vaultMetaKey)!==baseMetaText)throw Error("Collection changed during validation; reopen and retry");
       if(!confirm("Import "+added+" new objects and preserve "+duplicate+" existing records? Existing curatorial details take precedence."))return;
       // Persist metadata first. If the manufacturing commit fails, restore the prior metadata.
       const previous=localStorage.getItem(vaultMetaKey);
@@ -1038,7 +1043,7 @@ function engine(){
     $("finish").hidden=!released||!finishActive;
     $("finishRack").hidden=!released||!finishActive||!inspector;
     document.body.dataset.activity=released?(finishActive?"finish":"examine"):c?"cure":inspect?"inspect":inlay?"inlay":"mix";
-    $("vaultFolio").hidden=!released||finishActive||finishStudy; $("vaultLight").hidden=!released||finishActive||finishStudy; if(!released||!finishActive)return;
+    $("vaultFolio").hidden=!released||finishActive||finishStudy; $("vaultLight").hidden=!released||finishActive||finishStudy; $("vaultLight").textContent=angle===0?"Light":"Light "+angle+"°"; if(!released||!finishActive)return;
     for(const b of document.querySelectorAll("[data-finish-tool]")){b.disabled=!inspector||(b.dataset.finishTool==="hardware"&&c.mold!=="Tag");b.setAttribute("aria-pressed",String(b.dataset.finishTool===finishTool));}
     $("finishMetals").hidden=finishTool!=="gild"&&finishTool!=="hardware";
     $("finishFindings").hidden=finishTool!=="hardware";
