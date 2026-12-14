@@ -1,3 +1,4 @@
+import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
 import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
 import {MoldAtelier} from "./atelier.js";
 globalThis.MoldAtelier=MoldAtelier;
@@ -193,11 +194,12 @@ function engine(){
     try {
       if (!f) return;
       if (f.size > 4000000) throw Error("Record exceeds 4 MB");
-      let c = validatePressing(JSON.parse(await f.text()));
+      let c = validateRecord(JSON.parse(await f.text()),{molds,validShape:MoldAtelier.validShape,getSupply:id=>SupplyLibrary.get(id),parseModel:b=>parseMeshGLB(decode64(b))});
       let existing = casts.find((x) => x.id === c.id);
       if (existing) {
         if (!existing.released)
           throw Error("ID already used by an active cast");
+        if(!equivalent(existing,c))throw Error("Conflicting record with the same identity; original preserved");
         tab("vault", existing.id);
         msg("Existing pressing opened; saved record was not overwritten.");
         return;
