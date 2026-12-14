@@ -830,9 +830,9 @@ function engine(){
   function rememberFinish(){finishHistory.push(clone(finishDraft));if(finishHistory.length>64)finishHistory.shift();}
   function changeFinding(kind){const c=currentCast();if(!finishActive||!finishDraft||c?.mold!=="Tag")return;rememberFinish();finishDraft.hardware=kind;finishDraft.metal=finishMetal;finishUI();queue();}
   $("finishStart").onclick=startFinishing;
-  document.querySelectorAll("[data-finish-tool]").forEach(b=>b.onclick=()=>{if(!finishActive||finishStroke||b.disabled)return;finishTool=finishTool===b.dataset.finishTool?null:b.dataset.finishTool;finishUI();queue();});
-  document.querySelectorAll("[data-metal]").forEach(b=>b.onclick=()=>{finishMetal=b.dataset.metal;if(finishTool==="hardware"&&finishDraft.hardware!=="none"){rememberFinish();finishDraft.metal=finishMetal;}finishUI();queue();});
-  document.querySelectorAll("[data-finding]").forEach(b=>b.onclick=()=>changeFinding(b.dataset.finding));
+  document.querySelectorAll("[data-finish-tool]").forEach(b=>toolButton(b,()=>{if(!finishActive||finishStroke||b.disabled)return;finishTool=finishTool===b.dataset.finishTool?null:b.dataset.finishTool;finishUI();queue();}));
+  document.querySelectorAll("[data-metal]").forEach(b=>toolButton(b,()=>{finishMetal=b.dataset.metal;if(finishTool==="hardware"&&finishDraft.hardware!=="none"){rememberFinish();finishDraft.metal=finishMetal;}finishUI();queue();}));
+  document.querySelectorAll("[data-finding]").forEach(b=>toolButton(b,()=>changeFinding(b.dataset.finding)));
   $("finishUndo").onclick=()=>{if(finishStroke||!finishHistory.length)return;finishDraft=finishHistory.pop();finishMetal=finishDraft.metal;finishUI();queue();};
   $("finishReset").onclick=()=>{if(finishStroke)return;rememberFinish();finishDraft=blankFinish();finishMetal="gold";finishUI();queue();};
   $("finishDone").onclick=()=>{if(finishStroke)return;if(finishTool){finishTool=null;}else if(!finishStudy){if(!equivalent(finishDraft,currentCast().finishing||blankFinish())&&!confirm("Discard uncommitted finishing changes?"))return;finishActive=false;finishDraft=null;finishHistory=[];}finishUI();queue();};
