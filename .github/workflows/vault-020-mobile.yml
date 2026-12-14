@@ -10,21 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run press:vendor
-      - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
-      - name: Render and qualify
+      - name: Prepare native renderer and browser
         run: |
+          npm install --prefix /tmp/capsule-qualification --no-audit --no-fund three@0.180.0 playwright@1.56.1
+          mkdir -p public/press/vendor
+          cp /tmp/capsule-qualification/node_modules/three/build/three.{core,module}.min.js public/press/vendor/
+          cp scripts/qualify-vault-020.mjs /tmp/capsule-qualification/verify.mjs
           python3 -m http.server 4173 --directory public > /tmp/vault-server.log 2>&1 &
-          node scripts/qualify-vault-020.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Render and qualify
+        run: node /tmp/capsule-qualification/verify.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: vault-020-rendered-evidence
