@@ -1,3 +1,4 @@
+import {freezeRecord,completeRelease} from "./research/release.mjs";
 import {Peel} from "./research/peel.mjs";
 import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
 import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
@@ -150,13 +151,13 @@ function engine(){
     tab("chamber", c.id);
   }
   function eligible(c){return !!c&&!c.released&&(!!c.demoldSnapshot||E.phase(c,Date.now())==="ready")}
-  function freeze(c){if(!eligible(c))return null;if(c.demoldSnapshot)return c;const next=casts.map(x=>x.id===c.id?{...x,demoldSnapshot:E.snapshot(x,Date.now())}:x);if(!save(next))return null;casts=next;return currentCast()}
+  function freeze(c){if(!eligible(c))return null;if(c.demoldSnapshot)return c;const frozen=freezeRecord(c,E.snapshot(c,Date.now()));if(!frozen)return null;const next=casts.map(x=>x.id===c.id?frozen:x);if(!save(next))return null;casts=next;return currentCast()}
   function release(mode="accessible") {
     let c=currentCast();if(releaseBusy||!eligible(c)||(mode==="gesture"&&!peel?.ready))return;
     releaseBusy=true;try{
     c=freeze(c);if(!c)return;
-    const finalState=c.demoldSnapshot,oldPeel=peel;
-    const next=casts.map(x=>{if(x.id!==c.id)return x;const {demoldSnapshot,...record}=x;return {...record,released:Date.now(),finalState}});
+    const oldPeel=peel,record=completeRelease(c,Date.now());if(!record)return;
+    const next=casts.map(x=>x.id===c.id?record:x);
     if(!save(next))return;
     casts=next;oldPeel?.finish();tab("vault",c.id);peel=oldPeel;
     demold=reduced?0:performance.now()+900;
@@ -224,7 +225,7 @@ function engine(){
     sheet = $("sheet"),
     fields = $("fields");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let peel=null,peelPointer=null,releaseBusy=false;
+  let peel=null,peelPointer=null,peelOrigin=null,releaseBusy=false;
   let flowBackup,
     zoom = 1,
     until = 0,
@@ -264,7 +265,7 @@ function engine(){
     queue();
   }
   function tab(name, id) {
-    peel=null;peelPointer=null;
+    peel=null;peelPointer=null;peelOrigin=null;
     if (flow) stopPour();
     sheet.close();
     selected = -1;
@@ -842,7 +843,7 @@ function engine(){
     return ((((d + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
   }
   surface.onpointerdown = (e) => {
-    if(view==="chamber"&&inspector&&eligible(currentCast())&&peelPointer===null&&!touches.size){const p=inspector.peelPointer(e);const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);if(candidate.begin(p.x,p.y)){if(!freeze(currentCast())){candidate.end();return}peel=candidate;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return}}
+    if(view==="chamber"&&inspector&&eligible(currentCast())&&peelPointer===null&&!touches.size){const p=inspector.peelPointer(e);const candidate=peel??new Peel(inspector.peelPoints(),MoldAtelier.profiles[currentCast().profile]??1);if(candidate.begin(p.x,p.y)){if(!freeze(currentCast())){candidate.end();return}peel=candidate;peelOrigin=p;peelPointer=e.pointerId;surface.setPointerCapture(e.pointerId);queue();return}}
     if(peelPointer!==null)return;
     if (touches.size === 2 || flow || delivery) return;
     surface.setPointerCapture(e.pointerId);
@@ -874,7 +875,7 @@ function engine(){
     }
   };
   surface.onpointermove = (e) => {
-    if(e.pointerId===peelPointer){const p=inspector?.peelPointer(e);if(p){peel.move(p.x,p.y);queue()}return}
+    if(e.pointerId===peelPointer){const p=inspector?.peelPointer(e);if(p){peel.move(p.x+(p.x-peelOrigin.x)*.65,p.y+(p.y-peelOrigin.y)*.65);queue()}return}
     if (!touches.has(e.pointerId) || !gesture) return;
     const a = gesture,
       o = a.o;
@@ -904,7 +905,7 @@ function engine(){
     surface.onpointercancel =
     surface.onlostpointercapture =
       (e) => {
-        if(e.pointerId===peelPointer){peel.end();peelPointer=null;queue();return}
+        if(e.pointerId===peelPointer){peel.end();peelPointer=null;peelOrigin=null;queue();return}
         if (!touches.delete(e.pointerId)) return;
         if (!touches.size) {
           if (gesture?.o) persist();
