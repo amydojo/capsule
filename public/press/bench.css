@@ -601,11 +601,7 @@ dialog::backdrop {
 /* 008: a contextual vessel tray, no new navigation. */
 #atelier{color:#983931;white-space:nowrap;min-height:44px;min-width:0;font-size:12px}#mold[hidden]{display:none!important}.mold-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mold-grid button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;background:#eee8dd;min-width:0;padding:6px;border:1px solid #d8cfc0;font-size:12px}.mold-grid button[aria-pressed=true],.mold-profiles button[aria-pressed=true]{border-color:#983931;color:#983931;background:#f2e5d8}.mold-grid canvas{width:100%;max-width:100px;height:70px;object-fit:contain}.mold-profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 14px}.mold-profiles button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:48px;font-size:12px}.mold-profiles i{display:block;background:#aca79b;width:40px;border-radius:6px;box-shadow:inset 0 2px #fff8,0 1px 2px #645b4d55}.sculpt-canvas{display:block;width:min(100%,320px);margin:auto;touch-action:none;border:1px solid #d8cfc0;aspect-ratio:1}.atelier-commit{background:#983931!important;color:#f4f0e7!important;margin-top:12px}
 #studies{padding-top:12px;text-align:center}
-#studies .line{border-bottom:1px solid var(--hair)}
-#studies .line button{flex:1;font-size:16px;min-height:46px}
 #studies button[aria-pressed=true]{color:var(--red);box-shadow:inset 0 -2px var(--red)}
-#studies .line:after{content:"";position:absolute;bottom:0;left:0;height:2px;background:var(--red);width:100%;transform:scaleX(var(--tension,0));pointer-events:none}
-#studies .line{position:relative}
 #cue,#again{display:none}
 .study #cue{display:block;font-size:clamp(19px,3svh,30px);letter-spacing:-.045em;padding:clamp(12px,2.8svh,30px) 0 8px}
 .study #again{display:inline-block;font-size:12px;color:#72685f}
@@ -614,3 +610,6 @@ dialog::backdrop {
 .study #surface,.study #stage{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .study #archive{font-size:12px}
 #kept #release:enabled{background:none;color:var(--red);font-size:12px;margin:0}
+
+#photoStudy{font-size:14px;padding:0 18px;color:var(--ink)}
+.study #cue{padding:14px 0 4px}

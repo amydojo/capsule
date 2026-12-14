@@ -1,3 +1,4 @@
+import {strainAt} from "./breaking.mjs";
 // Gesture coordinates are CSS pixels. The mechanical poses are dimensionless.
 const clamp=x=>Math.max(0,Math.min(1,x))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
@@ -69,7 +70,7 @@ export function deform(geometry,n,pose,base=false){
    const row=Math.floor(k/n),u=base?1-row/20:1
    const h=base?0:clamp((z+.194)/.434)
    let stretch=0,rise=0,fold=0
-   if(mode==='peel'){
+   if(mode==='hybrid'){[stretch,rise,fold]=strainAt(pose,projection,u)}else if(mode==='peel'){
     const local=smooth((projection-1+load*load*2.32)/.65)
     const roll=load*local
     fold=roll*2.35+.23*snap
