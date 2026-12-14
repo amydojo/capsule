@@ -780,7 +780,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, peel },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -801,7 +801,11 @@ export function createStudio(canvas, queue, E) {
     tray.position.z = -(free ? 1.8 * (1 - lifting) : 0);
     tray.scale.setScalar(1 + (free ? 0.16 * (1 - lifting) : 0));
     tray.scale.z*=thicknessScale;
-    body.position.z = free ? 0.22 * lifting : 0;
+    const wall=tray.children[0]?.geometry, pos=wall?.getAttribute("position");
+    if(pos){if(!wall.userData.rest)wall.userData.rest=pos.array.slice();const rest=wall.userData.rest,n=points.length;
+      for(let k=0;k<pos.count;k++){const i=k%n,row=Math.floor(k/n),x=rest[k*3],y=rest[k*3+1],z=rest[k*3+2],r=Math.hypot(x,y)||1,d=peel&&peel.n===n?peel.offset(i,row):0;pos.setXYZ(k,x+d*x/r,y+d*y/r,z-d*.26);}
+      pos.needsUpdate=true;wall.computeVertexNormals();wall.computeBoundingSphere();}
+    body.position.z = free ? 0.22 * lifting : peel?.active>=0?Math.max(0,peel.coverage-.6)*.14:0;
     shadow.scale.set(
       free ? 0.91 * Math.max(0.26, Math.abs(Math.cos(yaw))) : 1,
       free ? 0.91 * Math.max(0.32, Math.abs(Math.cos(pitch))) : 1,
@@ -925,5 +929,6 @@ export function createStudio(canvas, queue, E) {
       y: -p.y,
     };
   }
-  return { update, pointer };
+  function peelPointer(e){const b=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),camera);const local=ray.ray.applyMatrix4(root.matrixWorld.clone().invert());const p=local.at((.24*thicknessScale-local.origin.z)/local.direction.z,new V());return {x:p.x,y:p.y};}
+  return { update, pointer,peelPointer,peelPoints:()=>points.map(p=>p.slice()) };
 }
