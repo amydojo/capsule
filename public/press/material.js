@@ -385,7 +385,7 @@ export function createStudio(canvas, queue, E) {
   });
   paper.wrapS = paper.wrapT = T.RepeatWrapping;
   paper.repeat.set(4, 4);
-  add(
+  const workshopBackdrop=add(
     scene,
     new T.PlaneGeometry(12, 12),
     new T.MeshStandardMaterial({ map: paper, roughness: 1 }),
@@ -858,7 +858,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -873,6 +873,10 @@ export function createStudio(canvas, queue, E) {
     camera.updateProjectionMatrix();
     root.rotation.set(pitch, yaw, -0.065, "YXZ");
     const angle = (light * Math.PI) / 180;
+    const exhibitionMode=exhibition==="porcelain"||exhibition==="conservation";
+    workshopBackdrop.visible=!exhibitionMode;
+    scene.background=exhibitionMode?new T.Color(exhibition==="conservation"?0x252422:0xf0eae0):null;
+    renderer.toneMappingExposure=exhibitionMode?(c.material==="Milk"?1.02:1.12):.99;
     scene.environmentRotation.z = angle;
     key.position.set(-4 * Math.cos(angle), 4 + 3 * Math.sin(angle), 5);
     const m=motion
@@ -890,13 +894,14 @@ export function createStudio(canvas, queue, E) {
     if(m){
       scene.environmentRotation.z+=m.flash*.83+m.load*.12
       key.intensity=1.45+m.flash*1.7
-    }else key.intensity=1.45
+    }else key.intensity=exhibitionMode?(c.material==="Milk"?1.65:2.15):1.45;
     shadow.scale.set(
       free ? 0.91 * Math.max(0.26, Math.abs(Math.cos(yaw))) : 1,
       free ? 0.91 * Math.max(0.32, Math.abs(Math.cos(pitch))) : 1,
       1,
     );
     shadow.material.opacity = free ? (modern ? 0.37 : 0.49) : 0.74;
+    if(exhibitionMode)shadow.material.opacity=exhibition==="conservation"?.18:.27;
     if(m)shadow.material.opacity=(.74-.37*m.clear)*(1-.46*m.z);
     shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
     bore.material.metalness = modern ? 0.46 : 0.8;
