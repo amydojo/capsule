@@ -1,7 +1,7 @@
 name: CAPSULE 024 responsive qualification
 on:
   push:
-    branches: [fix/capsule-responsive-024, experiment/photon-024r-convergence]
+    branches: [fix/capsule-responsive-024, experiment/photon-024r-convergence, experiment/instrument-025]
   workflow_dispatch:
 permissions:
   contents: read
