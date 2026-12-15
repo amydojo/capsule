@@ -1320,7 +1320,7 @@ function engine(){
         if(!focus||!live||liveOwner!==plates||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
         const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
         const began=performance.now();
-        const quality=inspector.update(c,s,{...opt,...rotation,focal:macro,qualityTarget:macro?832:(size>=700?1040:size>=590?960:780),displayWidth:size,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
+        const quality=inspector.update(c,s,{...opt,...rotation,focal:macro,qualityTarget:macro?832:(size>=700?1040:size>=590?960:780),displayWidth:size,presentationTiming:true,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
         if(!inspector.portraitReady(c)){
           if(++rotation.retries>60){resetLive();caption();vaultNotice("Inclusion unavailable");return}
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return

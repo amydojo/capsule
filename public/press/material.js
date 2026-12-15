@@ -374,7 +374,7 @@ export function createStudio(canvas, queue, E) {
     for(let i=pending.length-1;i>=0;i--){
       const {query,q}=pending[i];
       if(disjoint||gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
-        if(!disjoint)quality.observe(q,gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6);
+        if(!disjoint)quality.observe(q,Math.max(q.cpuMs||0,q.presentMs||0,gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6));
         gl.deleteQuery(query);pending.splice(i,1);
       }
     }
@@ -384,7 +384,7 @@ export function createStudio(canvas, queue, E) {
     const query=gl.createQuery();if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query);return query
   }
   function endGPU(query,q){if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push({query,q})}}
-  function feedback(ms){if(lastInteractive)quality.observe(lastInteractive,ms)}
+  function feedback(ms){if(lastInteractive){lastInteractive.presentMs=ms;if(!lastInteractive.gpuPending)quality.observe(lastInteractive,Math.max(lastInteractive.cpuMs||0,ms))}}
 
   renderer.debug.onShaderError = (gl, p, v, f) => {
     failure =
@@ -903,7 +903,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal, displayWidth, qualityTarget, editingVolume },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal, displayWidth, qualityTarget, editingVolume, presentationTiming },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -1108,7 +1108,8 @@ export function createStudio(canvas, queue, E) {
     const query=startGPU(q);
     try{expose(width, split);renderer.render(scene, camera)}finally{endGPU(query,q)}
     if (failure) throw Error(failure);
-    quality.observe(q,performance.now()-began);
+    q.cpuMs=performance.now()-began;q.gpuPending=!!query;
+    if(!query&&!presentationTiming)quality.observe(q,q.cpuMs);
     return q;
   }
   function pointer(e) {
