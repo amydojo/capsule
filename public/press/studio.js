@@ -428,7 +428,7 @@ function engine(){
     if (stir || lifting) queue();
     if (inspector)
       try {
-        inspector.update(c, s, {
+        const quality=inspector.update(c, s, {
           yaw:yaw+(.12-.24)*blend+(motion?.flash||0)*.075,
           pitch:pitch+(-.38+.29)*blend,
           free: !!c.released || inspect,
@@ -437,11 +437,13 @@ function engine(){
           exhibition:photoEnv,rig:photoRig,
           pouring: animating && view === "bench",
           moving: !!gesture || !!motion || !!paint || !!finishStroke,
+          editingVolume:!!paint||!!flow,
           motion,
           stir,
           lifting,
           scale:zoom-.14*blend,
         });
+        if(quality?.refining)queue();
       } catch (e) {
         console.error(e);
         inspector = null;
@@ -1317,14 +1319,17 @@ function engine(){
       function draw(){
         if(!focus||!live||liveOwner!==plates||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
         const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
-        inspector.update(c,s,{...opt,...rotation,focal:macro,portrait:macro&&!drag?832:undefined,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
+        const began=performance.now();
+        const quality=inspector.update(c,s,{...opt,...rotation,focal:macro,qualityTarget:macro?832:(size>=700?1040:size>=590?960:780),displayWidth:size,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
         if(!inspector.portraitReady(c)){
           if(++rotation.retries>60){resetLive();caption();vaultNotice("Inclusion unavailable");return}
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return
         }
         const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
-        canvas.style.transform=macro?"scale(1.43)":"";canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0);if(!macro)matte(canvas);else canvas.style.maskImage="radial-gradient(ellipse closest-side,#000 82%,transparent 100%)";if(!macro)canvas.style.maskImage="";const original=plate.querySelector("img");original.hidden=true;
-        if(!drag)arm({canvas,rotation,macro});
+        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);if(!macro)matte(canvas);else canvas.style.maskImage="radial-gradient(ellipse closest-side,#000 82%,transparent 100%)";if(!macro)canvas.style.maskImage="";const original=plate.querySelector("img");original.hidden=true;
+        if(drag)inspector.feedback(performance.now()-began);
+        if(quality?.refining){arm(null);frame=requestAnimationFrame(draw)}
+        else if(!drag)arm({canvas,rotation,macro});
       }
       function examine(detail){
         exposure=null;

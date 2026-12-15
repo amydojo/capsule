@@ -1,3 +1,4 @@
+import {createQuality} from "./research/quality-024.mjs";
 import {SIZE as FINISH_SIZE,field as finishField} from "./research/finishing.mjs";
 import {field,N,D} from "./research/alchemy.mjs";
 import {deform} from "./research/elastic.mjs";
@@ -160,7 +161,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    lightRig:new V(),additives:0,quick:0,volume:null,wetHeight:0,finishMask:null,finishOn:0,
+    lightRig:new V(),additives:0,quick:18,volume:null,wetHeight:0,finishMask:null,finishOn:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -310,7 +311,7 @@ function resin() {
      float startZ=clamp(localP.z,-.19,-.19+.38*wetHeight);
      float path=min(1.6,.38*wetHeight/max(.05,abs(ray.z)));
      vec3 rgb=totalDiffuse;
-     int samples=quick>.5?7:18;
+     int samples=int(quick+.5);
      for(int j=samples-1;j>=0;j--){
        float t=(float(j)+.5)/float(samples);
        vec3 q=vec3(localP.xy,startZ)+ray*path*t;
@@ -364,6 +365,27 @@ export function createStudio(canvas, queue, E) {
     preserveDrawingBuffer: true,
   });
   let failure = "";
+  const quality=createQuality(),gl=renderer.getContext();
+  const timer=gl.getExtension("EXT_disjoint_timer_query_webgl2"),pending=[];
+  let lastInteractive=null;
+  function pollGPU(){
+    if(!timer)return;
+    const disjoint=gl.getParameter(timer.GPU_DISJOINT_EXT);
+    for(let i=pending.length-1;i>=0;i--){
+      const {query,q}=pending[i];
+      if(disjoint||gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
+        if(!disjoint)quality.observe(q,gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6);
+        gl.deleteQuery(query);pending.splice(i,1);
+      }
+    }
+  }
+  function startGPU(q){
+    if(!timer||!q.moving||pending.length>=4)return null;
+    const query=gl.createQuery();if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query);return query
+  }
+  function endGPU(query,q){if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push({query,q})}}
+  function feedback(ms){if(lastInteractive)quality.observe(lastInteractive,ms)}
+
   renderer.debug.onShaderError = (gl, p, v, f) => {
     failure =
       gl.getShaderInfoLog(f) ||
@@ -851,7 +873,7 @@ export function createStudio(canvas, queue, E) {
     try {
       for (let i = 0; i < 3; i++) {
         const film = films[i];
-        film.setSize(width, (width * 540) / 520);
+        if(film.width!==width)film.setSize(width, (width * 540) / 520);
         renderer.setRenderTarget(film);
         camera.layers.set(i + 1);
         renderer.render(scene, camera);
@@ -881,11 +903,18 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal, displayWidth, qualityTarget, editingVolume },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
-    const width = portrait || (canvas.dataset.photo==="yes" ? 1040 : fast && c.alchemy ? 264 : fast ? 390 : 780);
+    const began=performance.now();
+    pollGPU();
+    const complex=!!c.alchemy?.events?.length;
+    const shown=displayWidth??canvas.getBoundingClientRect().width;
+    const target=qualityTarget??(shown>=700?1040:shown>=590?960:780);
+    const q=quality.choose({moving:!!fast,target,complex,fixed:portrait||(canvas.dataset.photo==="yes"?1040:0)});
+    const width=q.width;lastInteractive=q.moving&&!q.fixed?q:null;
+    if(!q.fixed)canvas.dataset.renderQuality=String(width);
     if (canvas.width !== width)
       renderer.setSize(width, (width * 540) / 520, false);
     if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
@@ -1001,15 +1030,17 @@ export function createStudio(canvas, queue, E) {
     inverse.copy(body.matrixWorld).invert();
     const u = glass.userData.fields;
     u.additives.value=c.alchemy?.v===15&&c.alchemy.events.some(e=>e.mix?.[6]||e.mix?.[7])?1:0
-    u.quick.value=moving?1:0
+    u.quick.value=q.samples
     u.volume.value=voxels
     u.wetHeight.value=c.alchemy?.events.length?c.fill:0
     if(u.wetHeight.value){
       const now=Date.now()
       const tick=c.id?s.hours:Math.floor(Math.min(6600,now-(c.alchemy.events.findLast(e=>e.mix)?.at??0))/80)
-      const key=JSON.stringify([moving,c.seed,c.id,c.alchemy,tick,c.fill])
+      // Rotation and light changes do not change a cured pigment volume.
+      const preview=!!(editingVolume&&!c.id&&fast&&q.samples<18);
+      const key=JSON.stringify([preview,c.seed,c.id,c.alchemy,tick,c.fill])
       if(lastVolume!==key){
-        voxels.image.data=field(c,s,now,replay,moving);voxels.needsUpdate=true;lastVolume=key
+        voxels.image.data=field(c,s,now,replay,preview);voxels.needsUpdate=true;lastVolume=key
       }
     }
     u.modern.value = modern ? 1 : 0;
@@ -1074,9 +1105,11 @@ export function createStudio(canvas, queue, E) {
       group.traverse((m) => m.layers.set(split ? slot : 0));
     }
     u.heights.value.fromArray(depths.map((d, i) => d / (counts[i] || 1)));
-    expose(width, split);
-    renderer.render(scene, camera);
+    const query=startGPU(q);
+    try{expose(width, split);renderer.render(scene, camera)}finally{endGPU(query,q)}
     if (failure) throw Error(failure);
+    quality.observe(q,performance.now()-began);
+    return q;
   }
   function pointer(e) {
     const b = canvas.getBoundingClientRect(),
@@ -1131,7 +1164,7 @@ export function createStudio(canvas, queue, E) {
       return !!(im && (im.naturalWidth||im.width) && im.complete!==false);
     });
   }
-  return { update, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
+  return { update, feedback, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
 }
 
 // Project the original mold at both shoulders. Shadows and transmitted

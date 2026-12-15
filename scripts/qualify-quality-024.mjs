@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import {createQuality} from "../public/press/research/quality-024.mjs";
+const c=createQuality(),choose=(moving=true,target=780,complex=true)=>c.choose({moving,target,complex});
+let q=choose();assert.equal(q.width,672);assert.equal(q.samples,18);
+for(let i=0;i<3;i++)c.observe(q,44);
+q=choose();assert.equal(q.width,576);assert.equal(q.samples,14);
+for(let i=0;i<3;i++)c.observe(q,44);
+q=choose();assert.equal(q.width,480);assert.equal(q.samples,10);
+for(let i=0;i<3;i++)c.observe(q,44);
+q=choose();assert.equal(q.width,390);
+for(let i=0;i<30;i++)c.observe(q,70);
+assert.equal(choose().width,390);
+assert.equal(c.choose({fixed:442}).width,442);
+assert.equal(c.choose({fixed:1040}).samples,18);
+const restored=[];for(let i=0;i<5;i++){q=choose(false);restored.push(q.width);if(!q.refining)break}
+assert.deepEqual(restored,[480,576,672,780]);assert.equal(q.samples,18);
+q=choose();for(let i=0;i<12;i++)c.observe(q,6);assert.equal(choose().width,480);
+const desktop=createQuality();q=desktop.choose({moving:true,target:1040,complex:false});assert.equal(q.width,1040);
+assert.equal(desktop.choose({moving:false,target:780}).width,780);
+console.log("Adaptive quality policy passed: bounded scaling, hysteresis, recovery, archival bypass, desktop headroom.");
