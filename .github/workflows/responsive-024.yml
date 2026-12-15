@@ -1,14 +1,14 @@
 name: CAPSULE 024 responsive qualification
 on:
   push:
-    branches: [fix/capsule-responsive-024]
+    branches: [fix/capsule-responsive-024, experiment/photon-024r-convergence]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   responsive:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,8 +22,11 @@ jobs:
           python3 -m http.server 4173 --directory public > /tmp/capsule-server.log 2>&1 &
       - name: Qualify viewport and journey
         run: |
+          node --input-type=module --check < public/press/material.js
+          node --input-type=module --check < public/press/studio.js
           node scripts/qualify-quality-024.mjs
           node /tmp/capsule-qualification/verify.mjs
+          CAPSULE_LEGACY=1 node /tmp/capsule-qualification/verify.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
