@@ -144,7 +144,17 @@ function engine(){
       URL.revokeObjectURL(u);
     }
   }
+  function prepareSeal(){
+    if(flow||paint||drafts.fill!==1||view!=="bench"||$("seal").open)return
+    $("failure").textContent=""
+    $("summary035").textContent=[drafts.material,drafts.mold,$("duration").selectedOptions[0]?.textContent,drafts.objects.length+" inclusions"].join(" / ")
+    $("bolt").value=0
+    $("seal").showModal()
+  }
   function cast() {
+    if(!$("seal").open||view!=="bench")return
+    $("bolt").value=0
+    $("failure").textContent="Your cast is still unsealed. "+(casts.length>=30?"Collection full. Export before freeing space.":"Check storage and retry.")
     if (drafts.fill < 0.99 || animating || paint) return;
     if (casts.length >= 30) {
       msg("Thirty saved casts maximum in this local release.");
@@ -172,6 +182,7 @@ function engine(){
     let next = [c, ...casts];
     if (!save(next, drafts)) return;
     casts = next;
+    $("seal").close();
     msg("Sealed · Cures while you’re away");
     tab("chamber", c.id);
   }
@@ -307,6 +318,8 @@ function engine(){
     view = name;
     current = id || null;
     const record=currentCast();
+    $("receipt").textContent=record?.released&&!study&&!finishStudy&&!vaultStudy?(record.finishParent?"VARIANT / ORIGINAL RETAINED":"ORIGINAL / PRESERVED"):""
+    if(!study&&!vaultStudy&&!finishStudy)try{sessionStorage.setItem(KEY+".resume",record?.id||"")}catch{}
     if(record?.released&&finishStudy){finishDraft=clone(record.finishing||blankFinish());finishActive=true;finishTool="abrade";}
     demold = 0;flight=null;
     pull = 0;
@@ -318,11 +331,13 @@ function engine(){
   }
   function updateFill() {
     const percent = Math.floor(drafts.fill * 100 + 1e-8);
+    $("gauge").style.setProperty("--level",percent+"%")
+    $("fillLabel").textContent="CAST / "+(percent===100?"READY TO SEAL":percent+"% FULL")
     $("volume").textContent = percent + "% full";
     $("pour").style.setProperty("--fill", percent);
     $("pour").classList.toggle("full", percent === 100);
     $("action").textContent =
-      percent === 100 ? "Cast" : animating ? "Pouring…" : "Hold to pour";
+      percent === 100 ? "Seal cast →" : animating ? "Pouring…" : "Hold to pour";
   }
   function sync() {
     const c = currentCast(),
@@ -330,12 +345,12 @@ function engine(){
     $("bench").hidden = !bench;
     $("kept").hidden = bench;
     $("mode").textContent = bench
-      ? "Resin studio"
+      ? "Make"
       : c.released
         ? "Vault"
         : "Chamber";
     if(bench&&modes.includes(studyMode))$("mode").textContent=mode
-    $("archive").textContent = c?.released?"‹ Collection":"Vault · " + casts.filter(x=>x.released).length;
+    $("archive").textContent = c?.released?"‹ Collection":"Keep / " + casts.filter(x=>x.released).length;
     $("lift").hidden = !bench || !inspector || drafts.fill < 1;
     $("lift").textContent = inspect ? "Set down" : "Lift out";
     $("selection").hidden = !bench || selected < 0 || inspect;
@@ -396,7 +411,7 @@ function engine(){
   function render() {
     if(vaultIsOpen())return;
     if(view==="bench"){
-      if(paint?.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+(Date.now()-paint.at)/2300)
+      if(paint?.event?.mix)paint.event.q=Math.min(1,(dose)+(Date.now()-paint.at)/2300)
       const last=drafts.alchemy?.events.findLast(e=>e.mix)
       if(last&&Date.now()-last.at<6600&&!reduced&&!paint){
         clearTimeout(animateInk);animateInk=setTimeout(queue,90)
@@ -469,6 +484,7 @@ function engine(){
       if(study){$("cue").textContent=inspector?cue:"Preparing specimen"}
 
       $("release").disabled = !ready;
+      $("receipt").textContent=ready?"00:00 / READY TO RELEASE":"CHAMBER / "+remaining(c)
       $("release").textContent = ready ? "Release without gesture" : "Curing";
       document.querySelector("progress").hidden=ready;
       document.querySelector("progress").value = s.f;
@@ -546,6 +562,16 @@ function engine(){
     const o = drafts.objects[selected];
     if (!o) return;
     edit(label(o));
+    const section=V("div","cross035")
+    const level=V("div","liquid035",null,section)
+    level.style.height=drafts.fill*100+"%"
+    level.style.background=drafts.pigment
+    const depth=V("input","depth035",null,section)
+    depth.type="range";depth.value=Math.round(o.depth*100)
+    depth.setAttribute("aria-label","Suspension height from base")
+    const readout=V("output","",depth.value+"% from base",section)
+    depth.oninput=()=>{o.depth=+depth.value/100;readout.textContent=depth.value+"% from base";queue()}
+    depth.onchange=change
     button(o.float?"Suspension · Free":"Suspension · Held",()=>{o.float=!o.float;change();$("selection").click()},true);
     button(
       "Remove inclusion",
@@ -558,7 +584,7 @@ function engine(){
       true,
     );
     for (const [key, title, min, max] of [
-      ["depth", "Height from base %", 0, 100],
+
       ["size", "Size %", 35, 180],
       ["rot", "Rotation °", -180, 180],
       ["x", "Across", -66, 66],
@@ -1032,6 +1058,15 @@ function engine(){
     };
     const layout=exhibitions.layouts[exhibitions.active],env=cabinetDark?"conservation":"porcelain";
     const field=V("div","composition"),dock=V("div","dock");
+    const track=V("div","track035")
+    field.before(track);track.append(field)
+    let near=false
+    function frameRails(){
+      track.classList.toggle("near",near&&!editing)
+      if(!near)track.scrollLeft=0
+    }
+    const banner=V("div","objects035",null)
+    track.before(banner)
     const labelOf=e=>e.m.name||e.c.title;
     const rig=rigFor(env);
     const ground=groundFor(rig);
@@ -1051,6 +1086,10 @@ function engine(){
     let wasWide=wideQuery.matches,resizeEncounter=null;
     const widePattern=[[26,24,49,-12],[65,18,32,15],[85,44,32,-18],[48,55,43,8],[14,51,32,-13]];
     function defaultPosition(i){
+      if(!independent&&!lab.has("study")){
+        const row=Math.floor(i/3),col=i%3-(Math.min(entries.length-row*3,3)-1)/2
+        return {field:true,x:50+col*30,y:27+row*43+(row%2?-1:1)*col*6,w:32,r:0,pose:i%3}
+      }
       const wide=wideQuery.matches&&!gravity&&!lum&&!aff;
       const [a,h,w,r]=(wide?widePattern:pattern)[i%5];
       const single=entries.length===1;
@@ -1069,7 +1108,7 @@ function engine(){
         const n=nodes.find(o=>o.b===el);
         if(!n||n.b.hidden)continue;
         const img=n.photo.querySelector("img");
-        if(!img?.naturalWidth)continue;
+        if(!img?.naturalWidth)return n;
         let data=masks.get(img);
         if(!data){
           const cv=document.createElement("canvas");cv.width=cv.height=128;
@@ -1108,14 +1147,22 @@ function engine(){
     function resumeJobs(){const resume=wake;wake=null;resume?.()}
     function render(){
       resumeJobs();returning?.finish();touch=null;points.clear();gesture=null;field.replaceChildren();nodes=[];jobs=[];
-      field.classList.toggle("edit",editing);
+      field.classList.toggle("edit",editing);frameRails()
+      field.classList.toggle("transit",!editing&&!Object.keys(draft.positions).length&&!lab.has("study"))
+      if(field.classList.contains("transit")&&entries.length){
+        for(const row of new Set(entries.map((_,i)=>Math.floor(i/3)))){
+          const rail=V("div","girder",null,field)
+          rail.style.top=(38+row*43)+"cqw"
+          rail.style.transform="rotate("+(row%2?-11.31:11.31)+"deg)"
+        }
+      }
       for(const e of entries){
         if(!editing&&draft.members&&!draft.members.includes(e.k))continue;
         const i=entries.indexOf(e),[a,h,w,r]=pattern[i%5],v=draft.positions[e.k];
         const pos=v?.field?{...v}:v?{field:true,x:v.x,y:Math.floor(i/2)*72+v.y*.72,w:v.w,r:0,pose:v.pose}:
           defaultPosition(i);
         const b=vbutton("",event=>{if(!event.detail)editing?select(n):lift(n)},field);b.className="relic";b.setAttribute("aria-label",labelOf(e));
-        const photo=V("div","vault-photo",null,b);V("small","",labelOf(e),photo);
+        const photo=V("div","vault-photo",null,b);V("small","","Preparing portrait · "+labelOf(e),photo);
         const n={...e,b,photo,pos,opt:shot(env,pos.pose)};
         if(lum)n.opt.light+=24;
         nodes.push(n);place(n);
@@ -1129,7 +1176,13 @@ function engine(){
         b.hidden=!!draft.members&&!draft.members.includes(n.k);
         b.onpointerdown=ev=>{if(editing){const target=gesture?.n||pick(ev);if(target)start(ev,target)}};b.onpointermove=move;b.onpointercancel=cancel;b.onpointerup=end;b.onlostpointercapture=e=>{if(points.has(e.pointerId))cancel()};
       }
-      if(!nodes.length)V("h2","object-name","Room for something meaningful.",field);
+      if(!nodes.length){
+        V("h2","object-name","Nothing kept yet.",field)
+        vbutton("Make an object",()=>tab("bench"),field)
+        vbutton("Import collection",()=>archiveFile.click(),field)
+        for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),field)
+      }
+      banner.textContent=(editing?"Curate.":"Objects.")+"  "+String(nodes.filter(n=>!n.b.hidden).length).padStart(2,"0")
       height();controls();
     }
     function line(){return V("div","curation-row",null,dock)}
@@ -1153,6 +1206,20 @@ function engine(){
           vbutton("Export collection",exportCollection,records);
           if(!vaultStudy)vbutton("Import collection",()=>archiveFile.click(),records);
         },row);title.classList.add("collection-command");title.setAttribute("aria-label","Collection menu: "+exhibitions.active);title.setAttribute("aria-expanded","false");title.addEventListener("click",()=>title.setAttribute("aria-expanded",String(!!dock.querySelector(".index"))));
+        if(field.classList.contains("transit")&&nodes.length){
+          const zoomRail=vbutton(near?"Fit":"Closer",()=>{
+            near=!near;frameRails();nodes.forEach(place);height()
+            track.scrollLeft=(track.scrollWidth-track.clientWidth)/2
+            zoomRail.textContent=near?"Fit":"Closer"
+          },row)
+        }
+        if(nodes.length)vbutton("Index ↗",()=>{
+          const old=dock.querySelector(".index");if(old){old.remove();return}
+          const grid=V("div","index register",null,dock)
+          nodes.forEach((n,i)=>vbutton(String(i+1).padStart(3,"0")+" · "+labelOf(n),()=>{
+            grid.remove();n.b.scrollIntoView({block:"center",behavior:"instant"});lift(n)
+          },grid))
+        },row)
         if(entries.length)vbutton("Arrange",()=>{editing=true;selected=nodes[0]?.k||entries[0].k;render()},row).classList.add("command-primary");
         return;
       }
@@ -1238,6 +1305,7 @@ function engine(){
     }
     function lift(first){
       if(focus||editing)return;
+      if(!first.photo.querySelector("img")&&!loading&&!inspector){folio(first.c);return}
       const interrupted=returning?.n===first?returning.plate.motor.state:null;
       returning?.finish();
       
@@ -1648,9 +1716,10 @@ function engine(){
   };
 
   $("fresh").onclick = () => {
-    if(finishStudy)return;
-    inlay=false;active=0;recipe=null;drafts = newDraft();
-    persist();
+    if(finishStudy||!confirm("Replace the current draft with a new cast? Preserved objects stay in the collection."))return;
+    const fresh=newDraft()
+    if(!save(casts,fresh))return
+    inlay=false;active=0;recipe=null;drafts=fresh;
     tab("bench");
   };
   $("remove").onclick = () => {
@@ -1732,6 +1801,7 @@ function engine(){
   $("empty").onclick = () => {
     if (animating||paint) return;
     inspect = false;
+    if(drafts.fill&&!confirm("Empty this pour and its pigment history?"))return;
     delete drafts.alchemy;drafts.fill = 0;
     drafts.layers = [];
     change();
@@ -1788,17 +1858,19 @@ function engine(){
   const studyMode=new URLSearchParams(location.search).get("alchemy")
   const mode=modes.includes(studyMode)?studyMode:"blend"
   const key13="capsule.press.formulations.v13"
+  let dose=.53;
   let animateInk,active=0,paint=null,recipe=null,jar=[]
   try{jar=JSON.parse(localStorage.getItem(key13)||"[]")}catch{}
   function selectDye(i,f=null){
-    if(paint)return;if(i!==null)inlay=false;active=i;recipe=f;inspect=false;selected=-1;home();sync()
+    if(paint)return;if(i!==null)inlay=false;active=i;recipe=f;if(f)dose=f.dose;inspect=false;selected=-1;home();sync()
   }
   const instruments=["rod","needle","paddle"]
   const isTool=()=>active<=-2
   const instrument=()=>instruments[-active-2]
   const graphite=document.body.dataset.layout==="graphite"
   let inlay=false
-  if(document.body.dataset.layout==="rail")$("stage").append($("rack"))
+  if(document.body.dataset.layout==="rail"&&!study&&!finishStudy)document.body.classList.add("living")
+  else if(document.body.dataset.layout==="rail")$("stage").append($("rack"))
   $("inlay").onclick=()=>{inlay=!inlay;selectDye(inlay?null:0)}
   const finishLab=new URLSearchParams(location.search).has("finish")
   let finishActive=false,finishDraft=null,finishTool=null,finishStroke=null,finishMetal="gold",finishHistory=[];
@@ -1859,6 +1931,10 @@ function engine(){
   }
   instruments.forEach((id,i)=>toolButton($(id),()=>selectDye(active===-2-i?null:-2-i)))
   function inkUI(){
+    $("instrument").hidden=inlay||inspect
+    $("resin").setAttribute("aria-pressed",!inlay)
+    $("inclusions").setAttribute("aria-pressed",inlay)
+    showDose()
     $("rack").hidden=view!=="bench"||inspect
     $("tray").hidden=!graphite&&!inlay
     $("pigments").hidden=!graphite&&inlay
@@ -1917,7 +1993,7 @@ function engine(){
   function drop(){
     const {x,y,at,layer}=paint
     const low=drafts.layers?.[layer-1]?.end||0
-    const e={x,y,at,layer,z:low+.68*(drafts.fill-low),q:recipe?.dose??.53,mix:recipe?.mix||seedMix(active),formulaId:recipe?.id}
+    const e={x,y,at,layer,z:low+.68*(drafts.fill-low),q:dose,mix:recipe?.mix||seedMix(active),formulaId:recipe?.id}
     if(e.mix.length===8)drafts.alchemy.v=15
     drafts.alchemy.events.push(e);paint.event=e;queue()
   }
@@ -1951,7 +2027,7 @@ function engine(){
     clearTimeout(paint.refresh)
     $("wand").hidden=true
     if(!paint.rod&&!paint.event&&e.type==="pointerup")drop()
-    if(paint.event?.mix)paint.event.q=Math.min(1,(recipe?.dose??.53)+Math.max(0,Date.now()-paint.at-220)/2300)
+    if(paint.event?.mix)paint.event.q=Math.min(1,(dose)+Math.max(0,Date.now()-paint.at-220)/2300)
     paint=null;change()
   }
   function stopPour() {
@@ -1984,7 +2060,7 @@ function engine(){
   function beginPour() {
     if (paint || flow || delivery || touches.size) return;
     if (drafts.fill === 1) {
-      cast();
+      prepareSeal();
       return;
     }
     drafts.layers ??= [];
@@ -2021,8 +2097,8 @@ function engine(){
           drafts.fill = Math.min(1, flow.start + 1 / 3);
           stopPour();
         }
-      } else cast();
-    } else if (!pour.wasFilling && drafts.fill === 1) cast();
+      } else prepareSeal();
+    } else if (!pour.wasFilling && drafts.fill === 1) prepareSeal();
   };
   pour.addEventListener(
     "pointerdown",
@@ -2205,6 +2281,64 @@ function engine(){
     if(!kept)throw Error("Finishing sample could not be prepared");
     casts=[kept];tab("vault",kept.id);
   }
+  function showDose(){
+    $("amount").textContent=dose.toFixed(2)
+    $("dial").style.setProperty("--turn",(dose*300-150)+"deg")
+    $("dial").setAttribute("aria-valuenow",Math.round(dose*100))
+  }
+  function setDose(v){
+    const next=Math.max(1,Math.min(100,Math.round(v)))/100
+    if(!reduced&&Math.floor(next*10)!==Math.floor(dose*10))navigator.vibrate?.(4)
+    dose=next;showDose()
+  }
+  const dial=$("dial")
+  let spin
+  function bearing(e){
+    const r=dial.getBoundingClientRect()
+    return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI
+  }
+  dial.onpointerdown=e=>{
+    if(!e.isPrimary||paint||flow)return
+    dial.setPointerCapture(e.pointerId);spin={id:e.pointerId,a:bearing(e),start:dose,q:dose*100}
+  }
+  dial.onpointermove=e=>{
+    if(e.pointerId!==spin?.id)return
+    const a=bearing(e)
+    spin.q=Math.max(1,Math.min(100,spin.q+((a-spin.a+540)%360-180)/3))
+    spin.a=a;setDose(spin.q)
+  }
+  dial.onpointerup=e=>{if(e.pointerId===spin?.id)spin=null}
+  dial.onpointercancel=dial.onlostpointercapture=e=>{if(e.pointerId===spin?.id){dose=spin.start;spin=null;showDose()}}
+  dial.onkeydown=e=>{
+    const step={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,Home:-100,End:100}[e.key]
+    if(step){e.preventDefault();setDose(dose*100+step)}
+  }
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){stopPour();if(spin){dose=spin.start;spin=null;showDose()}}})
+  $("resume").onclick=()=>{if(!viewBusy()&&(!finishActive||confirm("Discard unsaved finish?")))tab("bench")}
+  $("resin").onclick=()=>{if(inlay)selectDye(0);else $("tune").click()}
+  $("molds").onclick=()=>openAtelier()
+  $("inclusions").onclick=()=>{if(inlay)openSupplies();else $("inlay").click()}
+  $("settings").onclick=()=>{
+    if(viewBusy())return
+    edit("Material index")
+    for(const [name,id] of [["A / Recipe & cure","tune"],["B / Molds","atelier"],["C / Inclusions","inclusions"],["D / Layers","layers"]])
+      button(name,()=>{sheet.close();$(id).click()},true)
+    button("E / Supply cabinet",openSupplies,true)
+    button("F / Export draft",()=>$("backup").click(),true)
+  }
+  $("layers").onclick=()=>{
+    if(viewBusy())return
+    edit("Layer register")
+    let base=0
+    for(const [i,l] of (drafts.layers||[]).entries()){
+      const n=V("p","deposit",String(i+1).padStart(2,"0")+" / "+Math.round((l.end-base)*100)+"% · "+l.pigment)
+      n.style.borderLeft="20px solid "+l.pigment;base=l.end
+    }
+    if(!base)V("p","","No deposits yet.")
+  }
+  $("commit").onclick=cast
+  $("bolt").onchange=e=>{if(+e.target.value===100)cast();else e.target.value=0}
+  $("backup").onclick=()=>download(JSON.stringify(drafts,null,2),"capsule-draft.json","application/json")
   document.body.classList.toggle("finish-study",finishStudy)
   if(study)resetStudy()
   else if(finishStudy)resetFinishStudy()
@@ -2213,7 +2347,9 @@ function engine(){
       if(!localStorage.getItem(KEY)){drafts=newDraft();drafts.fill=1;drafts.layers=[];drafts.duration=0;drafts.seed=8731}
       $("mode").dataset.study=mode
     }
-    tab("bench")}
+    let resume
+    try{resume=casts.find(c=>c.id===sessionStorage.getItem(KEY+".resume"))}catch{}
+    tab(resume?resume.released?"vault":"chamber":"bench",resume?.id)}
 
   function vaultSpecimen(id,title,mold,material,seed,objects,pigment){
     const started=1700000000000+seed;

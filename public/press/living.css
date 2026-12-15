@@ -1,0 +1,101 @@
+:root{--ivory:#f3efe4;--blue:#0759ad;--signal:#ef482e;--carbon:#202324;--sulfur:#f2c72b}
+body.living{background:var(--ivory);color:var(--carbon);font-family:Arial,sans-serif;overflow:auto}
+body.living main{display:grid;grid-template-columns:1fr;grid-template-rows:60px minmax(218px,1fr) auto;width:min(100%,600px);max-width:none;margin:auto;height:100dvh;min-height:640px;padding:0;gap:12px;overflow:visible;background:var(--ivory)}
+.living main header{grid-area:1/1;margin:0 18px;border-bottom:1px solid;display:flex;align-items:center;padding:0;gap:14px;height:auto;font:11px monospace;text-transform:uppercase}
+.living header strong{letter-spacing:0;font:inherit}
+.living header strong:after{content:" / FIELD SYSTEMS"}
+.living main #stage{grid-area:2/1;position:relative;width:auto;height:auto;min-height:0;max-height:none;margin:0 18px;overflow:hidden;border-radius:0}
+.living main #desk{grid-area:3/1;padding:0;margin:0;overflow:visible;background:var(--ivory)}
+body.living #desk #bench{display:block;background:var(--sulfur);padding:0 18px max(12px,env(safe-area-inset-bottom));height:auto}
+body [hidden]{display:none!important}
+body.living #desk #bench[hidden],body.living #bench #instrument[hidden],body.living #bench #rack[hidden]{display:none!important}
+#bench .reading,#tools,.dosage{display:flex;justify-content:space-between;align-items:center;font:11px monospace}
+#bench .reading,#tools{background:var(--ivory);margin:0 -18px;padding:0 18px}
+#bench .reading button{min-height:30px;height:30px;font:inherit}
+#gauge{height:6px;background:linear-gradient(90deg,var(--blue) var(--level),#dad8cc 0);box-shadow:0 0 0 18px var(--ivory);clip-path:inset(0 -18px)}
+#tools{height:54px;margin-bottom:12px}
+#tools button{font:14px Arial;height:44px;padding:0}
+#tools [aria-pressed=true]{color:var(--blue);font-weight:bold}
+.dosage{position:relative}
+#amount{position:absolute;right:0;top:12px;font:32px monospace;letter-spacing:-2px}
+body.living #desk #bench .title{display:flex;height:50px;border:none;justify-content:start;padding:0}
+body.living #desk #bench .title button{background:none;border:none;padding:0;font:13px Arial;max-width:none}
+body.living #desk #bench .title #mixing{font:500 35px/1 Arial;letter-spacing:-1.6px;width:auto;max-width:48%;color:var(--carbon);text-align:left;flex:none}
+body.living #desk #bench .title :is(#atelier,#tune){display:none}
+body.living #desk #bench .title #stir{font-size:21px;width:44px}
+body.living #bench #pigments{display:flex;gap:7px;height:44px;padding:0;border:0}
+body.living #bench #pigments[hidden]{display:none!important}
+body.living #bench #pigments button{border:0;border-radius:2px;flex:1;height:32px;background:var(--dye);box-shadow:none;min-width:0;padding:0}
+body.living #bench #pigments button:before,body.living #bench #pigments button:after{display:none}
+body.living #bench #pigments [aria-pressed=true]{box-shadow:0 4px var(--blue)}
+#instrument{display:grid;grid-template-columns:94px 1fr;gap:20px;align-items:center;margin:6px 0 12px}
+#dial{width:94px;aspect-ratio:1;touch-action:none;border-radius:50%;background:repeating-conic-gradient(#222 0 2deg,#bbb 2deg 15deg);border:4px solid #191919;position:relative;cursor:grab}
+#dial:before{content:"";position:absolute;inset:5px;background:linear-gradient(var(--sulfur),var(--sulfur)) center top/4px 18px no-repeat #181818;border-radius:50%;border:6px solid #deddd6;transform:rotate(var(--turn))}
+body.living #bench #rack{position:static;transform:none;display:grid;width:auto;height:94px;grid-template-columns:1fr 1fr;gap:4px;background:var(--ivory);padding:6px;border:0;border-radius:0;box-shadow:none}
+body.living #bench #rack button{display:block;height:auto;min-height:0;margin:0;background:#dad8cc;text-align:left;padding:0 8px;border-radius:2px}
+body.living #bench #rack button[aria-pressed=true]{background:var(--blue);color:white}
+body.living #bench #rack button i{display:none}
+body.living #bench #rack button span{font:13px Arial;position:static;color:inherit}
+body.living #bench .foot{display:grid;grid-template-columns:1fr 64px 92px;height:58px;border:none;padding:0}
+body.living #desk #bench .foot :is(button,label){height:100%;border:0;background:var(--ivory);border-radius:0;padding:4px;min-width:0;box-shadow:none}
+body.living #desk #bench .foot #pour{grid-column:1;grid-row:1;background:var(--signal);width:auto;aspect-ratio:auto;transform:none;touch-action:none}
+body.living #bench .foot #pour :is(svg),#pour:before,#pour:after{display:none}
+body.living #desk #bench .foot #pour.full,body.living #desk #bench .foot #pour:active{background:var(--carbon);color:white}
+body.living #bench #pour #action{position:static;display:block;width:auto;transform:none;color:inherit;text-transform:uppercase;font:900 17px/1 Arial;letter-spacing:-.6px}
+#seal{width:min(390px,94vw);background:#191718;color:var(--ivory);border:0;padding:24px}
+#seal::backdrop{background:#100f0ed9}
+#seal h2{font:900 40px/.95 Arial;text-transform:uppercase;letter-spacing:-2px}
+#seal button{color:inherit;min-height:44px}
+#seal input{width:100%;accent-color:var(--signal);height:54px;touch-action:none}
+#seal #commit,#receipt:not(:empty),.living #kept #finishSave{background:var(--signal);color:#161617;width:100%;padding:12px;font:bold 14px monospace;border-radius:0}
+#receipt:not(:empty){background:var(--sulfur)}
+.living #desk #kept{padding:8px 18px 16px;overflow:auto;max-height:50dvh}
+.living #desk #kept #record{font:500 32px/1 Arial;letter-spacing:-1px}
+.living #kept #release,.living #kept #finishStart{border-radius:0;color:white;background:var(--blue)}
+body.living #sheet{background:var(--ivory);border-radius:0}
+.deposit{padding:12px}
+body #exhibition .objects035{font:500 clamp(36px,6vw,66px)/1 Arial;letter-spacing:-.05em;padding:16px 5%}
+body #exhibition .composition.transit{container-type:inline-size;overflow:clip;width:min(100%,82dvh);background:linear-gradient(103deg,#fffc 0%,transparent 25%),linear-gradient(90deg,#ceb89b,#faf0de 18%,#c4bfe4 35%,#e1def8 64%,#fff4dc 78%,#b9a58f)}
+.transit .girder{position:absolute;left:-8%;width:116%;height:7cqw;background:repeating-linear-gradient(45deg,transparent 0 4cqw,#4a4640 4.1cqw,#eee9d9 4.6cqw,#454545 5cqw,transparent 5.1cqw 9cqw),repeating-linear-gradient(-45deg,#453f3833 0 4cqw,#504b48 4.1cqw,#ede9df 4.6cqw,#393939 5cqw,#443c3826 5.1cqw 9cqw);border-block:1cqw ridge #bcb7ad;box-shadow:0 -2px #fffdca,0 -4px #6b749f,0 3cqw 4cqw #46375340;pointer-events:none}
+.transit .girder:before{content:"";position:absolute;bottom:100%;width:100%;height:12cqw;background:repeating-linear-gradient(90deg,#58576260 0 1px,#ebffff40 1px 30cqw);border-top:1px solid #fff9}
+.transit .relic:before{content:"";position:absolute;top:80%;left:24%;width:52%;height:6%;background:linear-gradient(#eee,#696663,#c9c6bd);box-shadow:0 3px 4px #0005}
+body #exhibition:has(.composition) .dock{background:var(--ivory)!important;color:var(--carbon);border-top:5px solid var(--sulfur)}
+body #exhibition .register{display:grid;grid-template-columns:repeat(3,1fr);max-height:50dvh;overflow:auto}
+body #exhibition .register button{background:var(--blue);color:white;border:1px solid white;min-height:62px;overflow-wrap:anywhere}
+@media(min-width:850px){
+body.living main{width:min(96vw,1320px);grid-template-columns:1fr min(40vw,460px);grid-template-rows:68px 1fr;padding-bottom:30px}
+.living main header{grid-column:1/-1}
+.living main #desk{grid-area:2/2;align-self:center}
+.living #desk #kept{max-height:78dvh}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+body.living main header strong{font:10px monospace;letter-spacing:0}
+body.living main header strong i,body.living #mixing:after{display:none}
+body.living main header #mode{position:static;transform:none;font:10px monospace;letter-spacing:0}
+body.living main header #archive{margin-left:auto;border:none;background:none;font:bold 14px Arial;color:var(--carbon)}
+body.living #bench #rack{align-items:stretch;grid-template-rows:1fr 1fr}
+body.living #bench #rack button{height:100%;min-width:0}
+body.living #desk #bench #pigments button{height:30px;min-height:30px;aspect-ratio:auto;flex:1 1 0}
+body.living #desk #bench .foot #pour:not(.full):not(:active){color:#171819}
+body.living #bench #tray{overflow-x:auto;min-height:98px}
+body.living #resume{color:var(--blue);font-size:14px}
+body.living #exhibition .composition.transit:has(.object-name){background:var(--ivory);padding:20px;color:var(--carbon)}
+.cross035{height:164px;position:relative;isolation:isolate;background:#e6e1d5;border:1px solid #999487;overflow:hidden}
+.liquid035{position:absolute;inset:auto 0 0;opacity:.55;z-index:-1}
+body.living #sheet #fields .depth035{position:absolute;writing-mode:vertical-lr;direction:rtl;appearance:auto;inset:6px auto auto 16px;height:150px;width:44px;accent-color:var(--blue);touch-action:none}
+.cross035 output{position:absolute;right:12px;top:42%;font:22px monospace}
+body #exhibition .track035{overflow-x:auto;overscroll-behavior-x:contain}
+body #exhibition .track035.near .composition{width:155%;max-width:none}
+body #exhibition .track035.near .relic{touch-action:pan-x pan-y}
+body #exhibition .composition.transit{width:min(100%,106dvh)}
+body #exhibition .composition.transit.away .girder{opacity:.12}
+body #exhibition:has(.flight) .objects035{visibility:hidden}
+body #exhibition .focusbar h2{font:500 29px Arial!important}
+body #exhibition .objects035{white-space:pre;letter-spacing:-.045em}
+body #exhibition .track035 .girder:after{content:"";position:absolute;inset:0;background:radial-gradient(circle,#222 0 5%,#ccc 7% 10%,#48433d 12% 16%,transparent 18%) 0 50%/11cqw 11cqw repeat-x}
+body #exhibition .dock .curation-row button{padding:0 7px;border-radius:0}
+body.living[data-activity=cure] #desk #receipt{font:24px monospace;background:none;color:var(--blue);padding:8px 0}
+body.living #bench #pigments{background:none;border-radius:0}
+body.living #bench #mixing::after{content:none!important}
+body.living #desk #kept #finishStart{color:white}
+body.living #bench #pigments button:focus-visible,:focus-visible{outline:3px solid var(--blue);outline-offset:2px}

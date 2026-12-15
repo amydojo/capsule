@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {studies,lightingStudy,lightingCachePrefix} from "../public/press/research/lighting-026.mjs";
-assert.equal(lightingStudy("").name,"editorial");
+assert.equal(lightingStudy("").name,"ceramic");
 assert.equal(lightingStudy("?lighting=bad").name,"editorial");
 assert.equal(lightingStudy("?lighting=baseline").profile,null);
 assert.equal(lightingStudy("?optics=legacy&lighting=nocturne").profile,null);
@@ -15,5 +15,5 @@ for(const [name,p] of Object.entries(studies)){
   assert(Object.values(p).every(Number.isFinite));
   keys.add(lightingCachePrefix("?lighting="+name));
 }
-assert.equal(keys.size,3);
+assert.equal(keys.size,4);
 console.log("026 study policy passed");

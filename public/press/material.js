@@ -554,7 +554,7 @@ export function createStudio(canvas, queue, E) {
       q.strength.value=exhibitionMode?(studio?look.shadow*.76:look.shadow*.55):look.shadow;
       q.radius.value=look.spread+.008*Math.max(0,m?.z??0);
     }
-    q.tint.value.setHex(exhibitionMode?0x292521:0x493d33);
+    q.tint.value.setHex(look?.backdrop===0xf3efe4?0x605aa8:exhibitionMode?0x292521:0x493d33);
     resinMask.uniforms.strength.value=Math.min(.86,Math.max(.12,1-glass.transmission+.16*c.density));
     maskScene.clear();
     function include(mesh,mat){
@@ -1073,7 +1073,7 @@ export function createStudio(canvas, queue, E) {
       }
       const az=Math.atan2(key.position.y,key.position.x);
       rim.position.set(-Math.cos(az)*3.8,-Math.sin(az)*1.7+1.2,-3.0);
-      rim.color.setHex(studio?(night?0xbadfff:cool?0xf3f9ff:0xffe0b7):look.rimColor);
+      rim.color.setHex(look.backdrop===0xf3efe4&&!night?look.rimColor:studio?(night?0xbadfff:cool?0xf3f9ff:0xffe0b7):look.rimColor);
       rim.intensity=look.rim*(studio?1.10:1);
       workshopBackdrop.material.color.setHex(look.backdrop);
       glass.userData.fields.lightRig.value.set(Math.cos(az),Math.sin(az),look.edge*(c.material==="Milk"?.35:c.material==="Opal"?.74:1));

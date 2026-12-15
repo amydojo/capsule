@@ -8,7 +8,7 @@
     />
     <title>CAPSULE · Resin studio</title>
     <link rel="stylesheet" href="./bench.css" />
-  </head>
+  <link rel="stylesheet" href="./living.css"></head>
   <body>
     <script>const layout=new URLSearchParams(location.search).get("layout");document.body.dataset.layout=["rack","graphite"].includes(layout)?layout:"rail"</script>
     <main>
@@ -41,6 +41,10 @@
           <button id="photoStudy" hidden>Photograph</button><button id="again">Release without gesture</button>
         </section>
         <div id="bench">
+<div class="reading"><span id="fillLabel"></span><button id="layers">Layers ↗</button></div>
+<div id="gauge"></div>
+<nav id="tools"><button id="resin">Resin</button><button id="molds">Mold</button><button id="inclusions">Inclusions</button><button id="settings">Tools</button></nav>
+<div class="dosage">PIGMENT / DOSE <output id="amount"></output></div>
           <div class="line title" role="group" aria-label="Material, mold and mix settings">
             <button id="mixing">Rose</button><select hidden id="material" aria-label="Resin">
               <option>Clear</option>
@@ -60,13 +64,14 @@
           <div class="line" id="pigments" role="group" aria-label="Pigment palette">
 
           </div>
-          <div id="rack" role="group" aria-label="Mixing and inclusion instruments">
+          <div id="instrument"><div id="dial" tabindex="0" role="slider" aria-label="Pigment dose" aria-valuemin="1" aria-valuemax="100"></div>
+<div id="rack" role="group" aria-label="Mixing and inclusion instruments">
             <button id="needle" aria-label="Needle" title="Needle"><i></i><span class="instrument-name">Needle</span></button>
             <button id="rod" aria-label="Rod" title="Rod"><i></i><span class="instrument-name">Rod</span></button>
             <button id="paddle" aria-label="Paddle" title="Paddle"><i></i><span class="instrument-name">Paddle</span></button>
             <button id="inlay" aria-label="Inlay" title="Inlay"><i></i><span class="instrument-name">Inlay</span></button>
           </div>
-          <div id="tray" role="group" aria-label="Inclusion supplies">
+          </div><div id="tray" role="group" aria-label="Inclusion supplies">
             <button data-kind="remy">
               <img src="./remy-box.svg" alt="" />Remy
             </button>
@@ -130,7 +135,7 @@
           </div>
         </div>
         <div id="kept" hidden>
-          <small id="serial"></small>
+          <button id="resume">Make · Resume draft</button><div id="receipt"></div><small id="serial"></small>
           <h1 id="record"></h1>
           <p id="info"></p>
           <div id="provenance" hidden>
@@ -170,6 +175,10 @@
         accept=".json,application/json"
       />
     </main>
+<dialog id="seal"><form method="dialog"><button>← Back to mix</button></form>
+<small>CAPSULE / COMMIT</small><h2>Lock the cast.</h2><p id="summary035"></p>
+<label>Slide to lock<input id="bolt" type="range" min="0" max="100" value="0"></label>
+<button id="commit">Seal cast →</button><p role="alert" id="failure"></p><button id="backup">Export draft</button></dialog>
     <script src="./object.js"></script>
     <script type="module" src="./studio.js"></script>
   </body>
