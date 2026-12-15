@@ -1,0 +1,24 @@
+/* CONVERGENCE 036 · typographic and Keep-dock convergence toward CONVERGENCE 034 / VAULT 032.
+   Presentation only: no selectors used by studio.js behavior are renamed. Fallback stacks keep
+   the instrument legible when the webfonts are unavailable (offline, blocked). */
+:root{--lumen:#b7afea;
+ --f-display:"Space Grotesk",Arial,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,monospace;
+ --f-cond:"Barlow Condensed","Arial Narrow",sans-serif;--f-text:Inter,Arial,sans-serif}
+body.living{font-family:var(--f-text)}
+/* Index labels: mono, uppercase, small */
+body.living main header,body.living main header :is(strong,#mode),#bench .reading,#tools,.dosage,#seal #commit,#receipt:not(:empty),
+.living #kept #finishSave,.cross035 output{font-family:var(--f-mono)!important}
+#amount{font-family:var(--f-mono);font-weight:500}
+/* Display: Space Grotesk headlines and counts */
+body.living #desk #bench .title #mixing,.living #desk #kept #record,body #exhibition .objects035,
+body #exhibition .focusbar h2,body #exhibition .track035 .object-name{font-family:var(--f-display)!important;font-weight:500}
+body.living main header #archive{font-family:var(--f-display)}
+/* Commitment actions: condensed, heavy */
+body.living #bench #pour #action,#seal h2{font-family:var(--f-cond)!important;font-weight:800;letter-spacing:0}
+#tools button,body.living #bench #rack button span,body.living #desk #bench .title button{font-family:var(--f-text)}
+/* Keep dock: editorial text navigation, not boxed buttons (VAULT 032 · 01 Exhibition) */
+body #exhibition:has(.composition) .dock .curation-row button{background:none;border:0;border-bottom:2px solid transparent;
+ color:var(--carbon);font:13px var(--f-text);min-height:44px;box-shadow:none}
+body #exhibition:has(.composition) .dock .curation-row button:is([aria-pressed=true],[aria-expanded=true]){color:var(--blue);border-bottom-color:var(--blue)}
+body #exhibition:has(.composition) .dock .curation-row .collection-command{font:600 14px var(--f-display)}
+body #exhibition .register button{font:500 clamp(22px,7vw,34px)/1 var(--f-display);text-align:left;padding:8px}
