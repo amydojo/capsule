@@ -161,7 +161,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    lightRig:new V(),additives:0,quick:18,volume:null,wetHeight:0,finishMask:null,finishOn:0,
+    lightRig:new V(),inclusionLight:new T.Vector2(-.046,.060),additives:0,quick:18,volume:null,wetHeight:0,finishMask:null,finishOn:0,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -196,7 +196,7 @@ function resin() {
  uniform highp sampler3D volume; uniform float wetHeight,quick,additives;
  uniform float flow,opal,tag,seed,cut1,cut2;
  uniform sampler2D finishMask; uniform float finishOn;
- uniform vec3 lightRig; uniform vec3 heights; uniform float modern,cloudiness,suspended;
+ uniform vec3 lightRig; uniform vec2 inclusionLight; uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
  uniform mat4 localView,localProjection;
  // Trace from the curved entrance face to a capture plane. The three
@@ -217,7 +217,7 @@ function resin() {
    // proportional to the space between it and the exit surface.
    float gap=max(.0,.18+height*sign(facing));
    vec2 penumbra=vec2(.002+gap*.012,0.);
-   vec2 under=uv+vec2(-.046,.060)*gap;
+   vec2 under=uv+inclusionLight*gap;
    float shade=.25*(texture2D(film,under+penumbra).a+texture2D(film,under-penumbra).a+
     texture2D(film,under+penumbra.yx).a+texture2D(film,under-penumbra.yx).a);
    base*=1.-shade*.23;
@@ -496,6 +496,75 @@ export function createStudio(canvas, queue, E) {
     -0.11,
     -1.47,
   );
+  // PHOTON 024: experimental projected geometry mask. Keep the inherited renderer
+  // accessible for exact A/B comparisons with ?optics=legacy.
+  const photon = new URLSearchParams(location.search).get("optics") !== "legacy";
+  const extent=3.6, receiverZ=-1.47, maskSize=512;
+  const maskScene=new T.Scene(), maskCamera=new T.Camera();
+  const maskTarget=photon?new T.WebGLRenderTarget(maskSize,maskSize,{depthBuffer:false,stencilBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}):null;
+  const slope={value:new T.Vector2()};
+  function maskMaterial(strength){
+    return new T.ShaderMaterial({
+      uniforms:{slope,strength:{value:strength},receiverZ:{value:receiverZ},extent:{value:extent}},
+      vertexShader:"uniform vec2 slope;uniform float receiverZ,extent;void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;vec2 q=p.xy-slope*(p.z-receiverZ);gl_Position=vec4(q/extent,0.,1.);}",
+      fragmentShader:"uniform float strength;void main(){gl_FragColor=vec4(strength);}",
+      side:T.DoubleSide,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+      blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+      blendEquationAlpha:T.MaxEquation,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneFactor
+    });
+  }
+  const opaqueMask=photon?maskMaterial(.95):null, resinMask=photon?maskMaterial(.18):null;
+  const projected=photon?add(scene,new T.PlaneGeometry(extent*2,extent*2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{mask:{value:maskTarget.texture},strength:{value:.3},radius:{value:.007},tint:{value:new T.Color(0x493d33)}},
+    vertexShader:"varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`varying vec2 st;uniform sampler2D mask;uniform float strength,radius;uniform vec3 tint;
+    float sampleMask(vec2 p){return texture2D(mask,p).a;}
+    float blur9(float r){vec2 d=vec2(r,0.);return (4.*sampleMask(st)+2.*(sampleMask(st+d)+sampleMask(st-d)+sampleMask(st+d.yx)+sampleMask(st-d.yx))+sampleMask(st+d+d.yx)+sampleMask(st+d-d.yx)+sampleMask(st-d+d.yx)+sampleMask(st-d-d.yx))/16.;}
+    void main(){float a=(.24*blur9(radius*.38)+.76*blur9(radius))*strength;gl_FragColor=vec4(tint,a);
+    #include <colorspace_fragment>
+    }`
+  }),0,0,receiverZ):null;
+  const proxies=new WeakMap();
+  const clearBefore=new T.Color();
+  function castPhoton(c,exhibitionMode,studio,m){
+    if(!photon)return;
+    scene.updateMatrixWorld(true);
+    const keyVector=key.position;
+    slope.value.set(keyVector.x,keyVector.y).divideScalar(Math.max(.25,keyVector.z));
+    const q=projected.material.uniforms;
+    q.strength.value=exhibitionMode?(studio?.24:.20):.34;
+    q.radius.value=.010+.006*Math.max(0,m?.z??0);
+    q.tint.value.setHex(exhibitionMode?0x292521:0x493d33);
+    resinMask.uniforms.strength.value=Math.min(.86,Math.max(.12,1-glass.transmission+.16*c.density));
+    maskScene.clear();
+    function include(mesh,mat){
+      if(!mesh?.visible||!mesh.isMesh||!mesh.geometry?.attributes?.position)return;
+      let p=proxies.get(mesh);
+      if(!p){p=new T.Mesh(mesh.geometry,mat);p.matrixAutoUpdate=false;p.frustumCulled=false;proxies.set(mesh,p);}
+      p.geometry=mesh.geometry;p.material=mat;p.matrix.copy(mesh.matrixWorld);p.matrixWorldNeedsUpdate=true;
+      maskScene.add(p);
+    }
+    if(tray.visible)tray.traverseVisible(o=>include(o,opaqueMask));
+    if(shell.visible)include(shell,resinMask);
+    if(pin.visible)include(pin,opaqueMask);
+    if(ring.visible)include(ring,opaqueMask);
+    if(findings.visible)findings.traverseVisible(o=>include(o,opaqueMask));
+    // Limit additional draw calls; only deliberate inclusions, not generated microbubbles.
+    let budget=32;
+    for(const group of contents.children){
+      if(group.userData.index===undefined||!group.visible)continue;
+      group.traverseVisible(o=>{if(budget>0&&o.isMesh){include(o,opaqueMask);budget--;}});
+    }
+    const previous=renderer.getRenderTarget(), alpha=renderer.getClearAlpha();
+    renderer.getClearColor(clearBefore);
+    try{
+      renderer.setRenderTarget(maskTarget);renderer.setClearColor(0,0);renderer.clear();
+      renderer.render(maskScene,maskCamera);
+    }finally{
+      renderer.setRenderTarget(previous);renderer.setClearColor(clearBefore,alpha);
+    }
+  }
   const stream = add(root, new T.CylinderGeometry(0.024, 0.056, 1, 24), glass);
   const contents = new T.Group();
   body.add(contents);
@@ -1086,12 +1155,27 @@ export function createStudio(canvas, queue, E) {
       glass.transmission*=sample==="satin"?.94:.65
     }
     pool.visible=!!studio&&!milk;
+    if(photon){
+      shadow.visible=false;
+      projected.visible=true;
+      // Preserve the artistic caustic proxy but align it with the actual projected mask.
+      pool.visible=!!studio&&!milk;
+      const lightDirection=glass.userData.fields.inclusionLight.value;
+      lightDirection.set(key.position.x,key.position.y).normalize().multiplyScalar(.075);
+    }
     if(pool.visible){
       const q=pool.material.uniforms;
       pool.position.set(-lx*.225,-ly*.225,-1.44);pool.scale.copy(shadow.scale);
       q.shapeMask.value=shadow.material.map;q.axis.value.set(lx,ly);
       q.tint.value.set(c.pigment||"#eeeeee").lerp(white,.36);
       q.gain.value=(night?.27:cool?.11:.16)*glass.transmission
+      if(photon){
+        pool.position.set(0,0,-1.44);
+        pool.scale.set(extent*2/4.45,extent*2/4.45,1);
+        q.shapeMask.value=maskTarget.texture;
+        q.axis.value.copy(glass.userData.fields.inclusionLight.value).normalize();
+        q.gain.value*=.55;
+      }
     }
     const split = modern && c.objects.length > 0 && c.fill >= 0.98;
     const depths = [0, 0, 0],
@@ -1106,7 +1190,7 @@ export function createStudio(canvas, queue, E) {
     }
     u.heights.value.fromArray(depths.map((d, i) => d / (counts[i] || 1)));
     const query=startGPU(q);
-    try{expose(width, split);renderer.render(scene, camera)}finally{endGPU(query,q)}
+    try{castPhoton(c,exhibitionMode,studio,m);expose(width, split);renderer.render(scene, camera)}finally{endGPU(query,q)}
     if (failure) throw Error(failure);
     q.cpuMs=performance.now()-began;q.gpuPending=!!query;
     if(!query&&!presentationTiming)quality.observe(q,q.cpuMs);
