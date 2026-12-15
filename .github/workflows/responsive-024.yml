@@ -1,0 +1,29 @@
+name: CAPSULE 024 responsive qualification
+on:
+  push:
+    branches: [fix/capsule-responsive-024]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare renderer and browser
+        run: |
+          npm install --prefix /tmp/capsule-qualification --no-audit --no-fund three@0.180.0 playwright@1.56.1
+          mkdir -p public/press/vendor
+          cp /tmp/capsule-qualification/node_modules/three/build/three.{core,module}.min.js public/press/vendor/
+          cp scripts/qualify-responsive-024.mjs /tmp/capsule-qualification/verify.mjs
+          python3 -m http.server 4173 --directory public > /tmp/capsule-server.log 2>&1 &
+      - name: Qualify viewport and journey
+        run: node /tmp/capsule-qualification/verify.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: capsule-024-evidence
+          path: /tmp/capsule-024/
