@@ -41,7 +41,7 @@
           <button id="photoStudy" hidden>Photograph</button><button id="again">Release without gesture</button>
         </section>
         <div id="bench">
-          <div class="line title">
+          <div class="line title" role="group" aria-label="Material, mold and mix settings">
             <button id="mixing">Rose</button><select hidden id="material" aria-label="Resin">
               <option>Clear</option>
               <option>Milk</option>
@@ -57,16 +57,16 @@
               Tune
             </button>
           </div>
-          <div class="line" id="pigments">
+          <div class="line" id="pigments" role="group" aria-label="Pigment palette">
 
           </div>
-          <div id="rack">
+          <div id="rack" role="group" aria-label="Mixing and inclusion instruments">
             <button id="needle" aria-label="Needle" title="Needle"><i></i><span class="instrument-name">Needle</span></button>
             <button id="rod" aria-label="Rod" title="Rod"><i></i><span class="instrument-name">Rod</span></button>
             <button id="paddle" aria-label="Paddle" title="Paddle"><i></i><span class="instrument-name">Paddle</span></button>
             <button id="inlay" aria-label="Inlay" title="Inlay"><i></i><span class="instrument-name">Inlay</span></button>
           </div>
-          <div id="tray">
+          <div id="tray" role="group" aria-label="Inclusion supplies">
             <button data-kind="remy">
               <img src="./remy-box.svg" alt="" />Remy
             </button>
@@ -110,7 +110,7 @@
             </button>
             <button id="type"><em>Aa</em>Text</button><button id="supplies" aria-label="Open supply cabinet"><em>＋</em>Supplies</button>
           </div>
-          <div class="line foot">
+          <div class="line foot" role="group" aria-label="Pouring and curing controls">
             <button id="empty"><small id="volume"></small>Empty</button>
             <button id="pour">
               <svg viewBox="0 0 76 76">
@@ -149,7 +149,7 @@
             <div class="finish-actions"><button id="finishDone">Examine</button><button id="finishSave">Keep variant</button></div>
             <select hidden id="polish" aria-label="Legacy photograph finish"><option value="polish">Polished</option><option value="satin">Satin</option><option value="frost">Frosted</option></select><button hidden id="ring">Add ring</button>
           </div>
-          <div class="line" id="exports">
+          <div class="line" id="exports" role="group" aria-label="Preservation and export">
             <button id="png">Photograph</button
             ><button id="json">Export JSON</button
             ><button id="remove">Delete</button>
@@ -157,7 +157,7 @@
           <div class="line"><button id="fresh">New cast ＋</button></div>
         </div>
       </section>
-      <dialog id="sheet">
+      <dialog id="sheet" aria-labelledby="caption">
         <div class="line">
           <small id="caption"></small><button id="done">Done</button>
         </div>
