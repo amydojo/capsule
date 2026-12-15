@@ -1,0 +1,119 @@
+/* CONVERGENCE 037 · Beyond the Mockup. Presentation layer over 035/036; no behavior selectors renamed.
+   Each block names the inherited fault it resolves. */
+
+/* 01a · Vault masthead. Fault: 035 made the sticky header transparent whenever an architecture rig
+   was present (studio.js collectionField), so any scroll (Safari toolbar collapse, momentum) slid the
+   "Objects. NN" title beneath the kicker and back control. The masthead is an opaque band again and
+   keeps the top safe area that the 6px override (studio.js:1009) discarded. */
+body #exhibition:has(.composition) .museum-header{margin:0!important;padding:max(6px,env(safe-area-inset-top)) 21px 0!important;border-bottom:0!important;
+  background:linear-gradient(var(--carbon),var(--carbon)) 21px 100%/calc(100% - 42px) 1px no-repeat,var(--paper)!important}
+
+/* 01b · Bench fit. Fault: main{min-height:640px} and a 218px floor on the specimen row demanded 696px;
+   Safari on a 6.1" iPhone with expanded toolbars shows ~664px, pushing Pour / Cure / Seal off screen.
+   The specimen stage now yields height first; the instrument never does. */
+body.living main{min-height:0;grid-template-rows:60px minmax(150px,1fr) auto}
+
+/* 02 · Inherited accent. Fault: two legacy accent tokens (--red #983931 in the workshop, --accent #92372f
+   in the Vault) plus 14 hard-coded copies coloured every label, heading and selection burgundy. The copies
+   now resolve through --red (bench.css), and both tokens resolve to the canon: ink for text, blue for state. */
+body.living{--red:var(--carbon);--control-active:var(--blue);--hair:#cfc8ba}
+body.living[data-layout] main{--control-active:var(--blue)}
+body #exhibition{--accent:var(--ink)}
+body.living{font-variant-emoji:text}
+
+/* 02 · Shared control primitives. One language for every contextual instrument:
+   P1 sheet · P2 cell · P3 index row · P4 primary bar · P5 text command · P6 field · P7 heading · states. */
+/* P1 · Sheet: a square-cornered drawer with a sticky masthead and a pinned primary action. */
+body.living #sheet{border:0!important;border-top:5px solid var(--sulfur)!important;border-radius:0!important;background:var(--ivory)!important;
+  padding:0 0 max(0px,env(safe-area-inset-bottom))!important;box-shadow:0 -18px 40px #20232418;display:none;flex-direction:column;overflow:hidden!important;max-height:min(78dvh,760px)}
+body.living #sheet[open]{display:flex}
+body.living #sheet>.line{position:static!important;flex:none;display:flex;align-items:center;justify-content:space-between;margin:0 18px;padding:6px 0 6px;
+  border-bottom:1px solid var(--carbon)!important;background:transparent!important;min-height:44px}
+body.living #sheet #caption{font:500 11px/1.2 var(--f-mono)!important;letter-spacing:.06em!important;text-transform:uppercase;color:var(--carbon)!important}
+body.living #sheet #fields{flex:1 1 auto;min-height:0;max-height:none!important;overflow:auto;overscroll-behavior:contain;padding:12px 18px 18px;scroll-padding-bottom:72px}
+body.living #sheet #fields>p{font:13px/1.45 var(--f-text);color:#5f5a52;margin:0 0 14px;max-width:40ch}
+/* P5 · Text command (Done, Add image, Shape your own): no box, ink, blue rule when pressed. */
+body.living #sheet #done,body.living #sheet #fields .supply-tools button{border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+  font:500 13px var(--f-text)!important;color:var(--carbon)!important;min-height:44px;padding:0 2px!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:#20232455}
+body.living #sheet #done:active,body.living #sheet #fields .supply-tools button:active{color:var(--blue)!important;text-decoration-color:var(--blue)}
+body.living #sheet #fields .supply-tools{display:flex;gap:22px;justify-content:flex-start;margin:-4px 0 6px}
+/* P7 · Heading: mono index label on a hairline. */
+body.living .supply-heading,body #exhibition .command-label{display:block;font:500 10px/1 var(--f-mono)!important;letter-spacing:.08em!important;text-transform:uppercase;
+  color:var(--carbon)!important;margin:22px 0 10px!important;padding-top:10px;border-top:1px solid var(--hair)}
+/* P2 · Cell: a specimen compartment. Square, hairline, label in mono; selected is a blue compartment. */
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid){gap:0!important;border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid)>button{border:0!important;border-right:1px solid var(--hair)!important;border-bottom:1px solid var(--hair)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--carbon)!important;margin:0!important}
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid)>button :is(span,i:not(:empty)),body.living #sheet .mold-profiles>button{font:500 10px/1.2 var(--f-mono)!important;letter-spacing:.06em;text-transform:uppercase;font-style:normal}
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid)>button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid)>button[aria-pressed=true] span{color:#fff!important}
+body.living #sheet :is(.mold-grid,.mold-profiles,.supply-grid)>button:active{background:#20232410!important}
+body.living #sheet .mold-profiles i{border-radius:0!important;background:var(--carbon)!important;opacity:.55}
+body.living #sheet .mold-profiles>button[aria-pressed=true] i{background:#fff!important;opacity:1}
+/* P3 · Index row: ink text on a hairline, trailing arrow in text presentation. */
+body.living #sheet #fields .row:not(.atelier-commit){display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;border:0!important;border-bottom:1px solid var(--hair)!important;
+  border-radius:0!important;background:none!important;color:var(--carbon)!important;font:15px var(--f-text)!important;text-align:left;padding:0 2px!important}
+body.living #sheet #fields .row:not(.atelier-commit)::after{content:"→\FE0E";font:13px var(--f-mono);color:var(--carbon);opacity:.55}
+body.living #sheet #fields .row:not(.atelier-commit):active{color:var(--blue)!important}
+/* P4 · Primary bar: one ink bar per instrument, pinned so it is reachable without scrolling the sheet. */
+body.living #sheet #fields .atelier-commit,body.living #kept #finishSave,body.living #seal #commit{border-radius:0!important;background:var(--carbon)!important;color:var(--ivory)!important;
+  font:600 20px/1 var(--f-cond)!important;letter-spacing:.04em;text-transform:uppercase;min-height:52px;border:0!important}
+body.living #sheet #fields:has(.atelier-commit){padding-bottom:0}
+body.living #sheet #fields .atelier-commit{position:sticky;bottom:0;z-index:3;width:100%;height:52px;box-sizing:content-box;margin-top:18px;border-bottom:14px solid var(--ivory)!important;box-shadow:0 -12px 16px var(--ivory)}
+body.living #sheet #fields .atelier-commit:active,body.living #kept #finishSave:active{background:var(--blue)!important}
+/* P6 · Field: native selects and inputs drawn as instrument readouts, not browser defaults. */
+body.living #sheet #fields :is(select,input:not([type=range]):not([type=checkbox]):not([type=file])){appearance:none;-webkit-appearance:none;border:0!important;border-bottom:1px solid var(--carbon)!important;
+  border-radius:0!important;background-color:transparent!important;font:500 15px var(--f-mono)!important;color:var(--carbon);min-height:44px;padding:0 22px 0 2px}
+body.living #sheet #fields select{background:linear-gradient(45deg,transparent 50%,var(--carbon) 50%) calc(100% - 9px) 50%/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--carbon) 50%) calc(100% - 4px) 50%/5px 5px no-repeat!important}
+body.living #sheet #fields label.line{border-bottom:0!important;font:500 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--carbon);gap:14px}
+body.living #sheet #fields input[type=range]{accent-color:var(--blue)}
+/* States · focus, disabled, pressed — identical everywhere. */
+body.living :is(button,select,input,[tabindex]):focus-visible,body #exhibition :is(button,select,input):focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px;border-radius:0}
+body.living button:disabled,body #exhibition button:disabled{opacity:.36;cursor:not-allowed}
+
+/* 02 · Vault collection menu: the rounded beige panel becomes an index sheet of the same canon. */
+body #exhibition .dock .index{border-radius:0!important;border:0!important;border-top:1px solid var(--carbon)!important;background:var(--ivory)!important;box-shadow:none!important}
+body #exhibition .command-section{border-bottom:0!important;padding:0 0 6px!important}
+body #exhibition .command-section:first-child .command-label{border-top:0;margin-top:8px!important}
+body #exhibition .command-section button{font:15px var(--f-text)!important;color:var(--carbon)!important;min-height:46px;text-align:left;border-bottom:1px solid var(--hair)!important;border-radius:0!important;background:none!important;padding:0 2px!important}
+body #exhibition .dock .collection-command:after{color:var(--blue)!important}
+body #exhibition button[aria-pressed=true]{color:var(--blue)}
+
+/* 04 · Workbench console. Fault: the yellow bench was a stack of unrelated widgets: grey rounded rack tiles,
+   rounded translucent stage chips, loose readouts. It is now one engraved faceplate: modules separated by
+   carbon rules, compartments instead of tiles, one actuator register. Geometry and behavior are unchanged. */
+body.living #desk #bench{--rule:#20232433}
+body.living #bench .dosage{border-top:0}
+body.living #bench #pigments{gap:0!important;border:1px solid var(--carbon)!important;height:34px!important;margin-top:4px}
+body.living #desk #bench #pigments button{height:100%!important;min-height:0!important;border-radius:0!important;border-right:1px solid var(--carbon)!important;position:relative}
+body.living #desk #bench #pigments button:last-child{border-right:0!important}
+body.living #desk #bench #pigments [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sulfur),inset 0 0 0 3px var(--carbon)!important}
+body.living #bench #instrument{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0;margin:10px 0}
+body.living #bench #rack{gap:0!important;padding:0!important;background:transparent!important;border:1px solid var(--carbon)!important}
+body.living #bench #rack button{background:transparent!important;border-radius:0!important;border:0!important;box-shadow:none!important;
+  display:flex!important;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:7px 9px!important;color:var(--carbon)}
+body.living #bench #rack button:nth-child(odd){border-right:1px solid var(--carbon)!important}
+body.living #bench #rack button:nth-child(-n+2){border-bottom:1px solid var(--carbon)!important}
+body.living #bench #rack button::before{font:500 9px var(--f-mono);letter-spacing:.06em;opacity:.6}
+body.living #bench #rack #needle::before{content:"T1"}body.living #bench #rack #rod::before{content:"T2"}
+body.living #bench #rack #paddle::before{content:"T3"}body.living #bench #rack #inlay::before{content:"T4"}
+body.living #bench #rack button span{font:500 12px var(--f-mono)!important;letter-spacing:.04em;text-transform:uppercase}
+body.living #bench #rack button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}
+body.living #bench #rack button:active{background:#20232418!important}
+body.living #bench #tray{border:1px solid var(--carbon);background:transparent!important;border-radius:0!important;box-shadow:none!important;gap:0!important;padding:0!important}
+body.living #bench #tray button{border-radius:0!important;background:transparent!important;box-shadow:none!important;border:0!important;border-right:1px solid var(--rule)!important;
+  font:500 10px var(--f-mono)!important;letter-spacing:.04em;text-transform:uppercase;color:var(--carbon)!important}
+body.living #bench #tray button:last-child{border-right:0!important}
+body.living #bench #tray button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}
+/* Actuator register: pour, fill, cure share one carbon frame with hairline joints. */
+body.living #bench .foot{gap:1px!important;background:var(--carbon);border:1px solid var(--carbon)!important}
+body.living #desk #bench .foot :is(button,label){background:var(--ivory)}
+body.living #desk #bench .foot #pour{background:var(--signal)}
+body.living #desk #bench .foot :is(#empty,label) small{font:500 9px var(--f-mono)!important;letter-spacing:.06em;text-transform:uppercase}
+body.living #desk #bench .foot #empty{font:500 13px var(--f-mono)!important;color:var(--carbon)}
+body.living #desk #bench .foot select{appearance:none;-webkit-appearance:none;border:0!important;border-radius:0!important;background:transparent!important;font:500 14px var(--f-mono)!important;color:var(--carbon);text-align:center;text-align-last:center;width:100%}
+/* Specimen plates: magnification, recenter and Lift out belong to the stage frame, not floating chips. */
+body.living #stage :is(#home,#recenter,#lift){border-radius:0!important;background:var(--ivory)!important;border:1px solid var(--carbon)!important;box-shadow:none!important;
+  color:var(--carbon)!important;font:500 11px var(--f-mono)!important;letter-spacing:.04em;text-transform:uppercase;backdrop-filter:none}
+body.living #stage #recenter{border-left:0!important}
+body.living #stage :is(#home,#recenter,#lift):active{background:var(--carbon)!important;color:var(--ivory)!important}

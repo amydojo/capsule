@@ -12,7 +12,7 @@ import * as T from "./vendor/three.module.min.js";
 
 const LUMEN=0xb7afea,BLUE=0x0759ad,VERMILION=0xef482e,ALLOY=0xb0b2b8;
 const SHEAR_X=.22,SHEAR_Y=.46;
-export const ARCHITECTURE_VERSION="vault-036-a";
+export const ARCHITECTURE_VERSION="vault-037-a";
 export const stats=globalThis.__capsuleArchitecture??={renders:0,lastMs:0,lastPixels:0};
 
 let glow=null;
@@ -113,6 +113,7 @@ function renderLayer(renderer,scene,cam,w,h,ratio){
 export function renderArchitecture(spec){
   const began=performance.now();
   const {width:w,height:h,rails,carriers,wide,dark,parallax=0}=spec;
+  stats.lastSpec={width:w,height:h,rails,carriers,wide,dark,parallax};
   let renderer;
   try{
     renderer=new T.WebGLRenderer({antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:"low-power"});
@@ -195,9 +196,11 @@ export function renderArchitecture(spec){
         const brace=new T.Mesh(cart,m.dark);brace.scale.set(padW*.42,Math.max(2,padH*.45),padD*.5);brace.position.set(0,-padH-len+padH*.3,0);g.add(brace);
       }
       if(best){
-        const bogie=new T.Group();bogie.position.set(c.x,-best.top,-best.l.depth*.5);bogie.rotation.z=-best.l.angle;mid.add(bogie);
-        const body=new T.Mesh(cart,m.dark);body.scale.set(padW*.5,Math.max(3,padW*.08),best.l.depth*.6);body.position.y=Math.max(3,padW*.08)/2+2;bogie.add(body);
-        for(const dx of [-.18,.18]){const wh=new T.Mesh(wheel,m.alloy);const r=Math.max(2,padW*.045);wh.scale.set(r,r,best.l.depth*.66);wh.position.set(dx*padW,r*.6,0);bogie.add(wh)}
+        // The bogie runs in the pad's own depth band (directly beneath its hanger), not halfway into a deep deck,
+        // where the oblique projection lifted its top face above the pad as a dark plate.
+        const bogie=new T.Group();bogie.position.set(c.x,-best.top,-padD*.35);bogie.rotation.z=-best.l.angle;mid.add(bogie);
+        const body=new T.Mesh(cart,m.alloy);body.scale.set(padW*.5,Math.max(3,padW*.08),padD*.7);body.position.y=Math.max(3,padW*.08)/2+2;bogie.add(body);
+        for(const dx of [-.18,.18]){const wh=new T.Mesh(wheel,m.alloy);const r=Math.max(2,padW*.045);wh.scale.set(r,r,padD*.76);wh.position.set(dx*padW,r*.6,0);bogie.add(wh)}
       }
       const pool=new T.Mesh(new T.PlaneGeometry(c.w*1.9,c.w*1.9),poolMat);pool.position.set(c.x,-(c.y-c.w*.55),-padD-40);mid.add(pool);
     }

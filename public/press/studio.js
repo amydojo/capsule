@@ -100,7 +100,7 @@ function engine(){
  let reflection=radial(154+shift*48,130,150,[[0,"#ffffff6a"],[.32,"#ffffff25"],[1,"#ffffff00"]]);g.fillStyle=reflection;g.fillRect(0,0,W,H);
  g.restore();
  if(c.mold==="Tag"){ellipse(W/2,102,13,13,mold?"#4a4950":"#a8a098");g.strokeStyle="#fff9";g.lineWidth=2;g.stroke()}
- if(edit&&selected>=0&&c.objects[selected]){let o=E.inclusion(c.objects[selected],s,c);g.save();g.translate(W/2+o.x*175,H/2+o.y*200);g.strokeStyle="#983931";g.setLineDash([5,5]);g.lineWidth=1.5;g.strokeRect(-52*o.size,-52*o.size,104*o.size,104*o.size);g.restore()}
+ if(edit&&selected>=0&&c.objects[selected]){let o=E.inclusion(c.objects[selected],s,c);g.save();g.translate(W/2+o.x*175,H/2+o.y*200);g.strokeStyle="#0759ad";g.setLineDash([5,5]);g.lineWidth=1.5;g.strokeRect(-52*o.size,-52*o.size,104*o.size,104*o.size);g.restore()}
  if(!exporting){g.fillStyle="#4e4940";g.font="11px monospace";g.textAlign="left";g.fillText("PRESS / "+(mold?"MOLD "+c.mold.toUpperCase():"RELEASED SPECIMEN"),18,H-18);g.textAlign="right";g.fillText(c.material.toUpperCase()+" / "+Math.round(alpha*100)+"%",W-18,H-18)}
  }
  function queue(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()})}
@@ -884,6 +884,24 @@ function engine(){
     while(head<tail){const i=q[head++],x=i%w;if(x>0)visit(i-1);if(x<w-1)visit(i+1);visit(i-w);visit(i+w)}
     g.putImageData(d,0,0);return canvas;
   }
+  /* 037 optical alpha (PHOTON 037). A threshold matte keeps whatever backdrop the resin transmits, so clear
+     resin was baked as an opaque tinted slab. Here the same render is exposed twice, against black and against
+     white; the difference is the specimen's transmittance in display (sRGB) space, so the browser composites it
+     exactly over black and white grounds and proportionally between. Opt out: ?optics=photon-024 (036 portraits)
+     or ?optics=legacy; each mode keeps its own cache namespace, so earlier portraits are never overwritten. */
+  const opticsParam=new URLSearchParams(location.search).get("optics");
+  const opticalAlpha=opt=>!opticsParam&&(opt.env==="porcelain"||opt.env==="conservation");
+  const opticalStats=globalThis.__capsuleOptics??={portraits:0,ms:0};
+  function opticalPortrait(c,s,opts){
+    const t=performance.now(),grab=backdrop=>{inspector.update(c,s,{...opts,backdrop});const k=document.createElement("canvas");k.width=oc.width;k.height=oc.height;const g=k.getContext("2d",{willReadFrequently:true});g.drawImage(oc,0,0);return [k,g.getImageData(0,0,k.width,k.height)]};
+    const [canvas,dark]=grab(0x000000),[,light]=grab(0xffffff),b=dark.data,w=light.data;
+    for(let i=0;i<b.length;i+=4){
+      const a=Math.min(255,Math.max(0,255-((w[i]-b[i])+(w[i+1]-b[i+1])+(w[i+2]-b[i+2]))/3));
+      if(a<2){b[i]=b[i+1]=b[i+2]=b[i+3]=0;continue}
+      const k=255/a;b[i]=Math.min(255,b[i]*k);b[i+1]=Math.min(255,b[i+1]*k);b[i+2]=Math.min(255,b[i+2]*k);b[i+3]=a
+    }
+    canvas.getContext("2d").putImageData(dark,0,0);opticalStats.portraits++;opticalStats.ms+=performance.now()-t;return canvas
+  }
   const poses=[{yaw:.24,pitch:-.29,light:0},{yaw:-.48,pitch:-.18,light:28},{yaw:.68,pitch:-.37,light:-24}];
   function shot(env="porcelain",pose=0,macro=false){const rig=rigFor(env);return {...poses[pose%poses.length],...(rig?{rig,light:rig==="spectral"?-18:rig==="crystal"?21:8}:{}),env,scale:macro?1.35:.94}}
   const studyPacks=new Map();
@@ -893,7 +911,7 @@ function engine(){
     return studyPacks.get(path)
   }
   let liveOwner=null,makePath;
-  function portraitKey(opt,k){const optics=lightingCachePrefix(location.search);return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+  function portraitKey(opt,k){const optics=lightingCachePrefix(location.search)+(opticalAlpha(opt)?"optical-037-v1:":"");return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
   }
   const hot=new Map(),encoding=new Map();
   function rememberPortrait(key,blob){
@@ -927,8 +945,10 @@ function engine(){
           if(view!=="vault"||gesture||finishActive||finishStroke||performance.now()<demold){setTimeout(attempt,120);return}
           const canvas=document.createElement("canvas");
           try{
-            inspector.update(record,record.finalState,{...opt,portrait:442,exhibition:opt.env,free:true,finishing:record.finishing??null,pouring:false,moving:false,stir:0,lifting:0});
+            const shotOpts={...opt,portrait:442,exhibition:opt.env,free:true,finishing:record.finishing??null,pouring:false,moving:false,stir:0,lifting:0};
+            inspector.update(record,record.finalState,shotOpts);
             if(!inspector.portraitReady(record)){setTimeout(attempt,160);return}
+            if(opticalAlpha(opt)){void encodePortrait(key,opticalPortrait(record,record.finalState,shotOpts));return}
             canvas.width=oc.width;canvas.height=oc.height;canvas.getContext("2d").drawImage(oc,0,0)
           }catch{return}finally{render()}
           void encodePortrait(key,matte(canvas))
@@ -955,18 +975,21 @@ function engine(){
     const s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
     if(!s){plate.textContent="Historical render unavailable";return}
     try{
-      let ready=false;
+      let ready=false,shotOpts;
       for(let j=0;j<24;j++){
         if(epoch!==catalogueEpoch||!vaultIsOpen()||!inspector||!plate.isConnected)return;
         while(liveOwner&&epoch===catalogueEpoch)await new Promise(r=>setTimeout(r,60));
         if(epoch!==catalogueEpoch||!vaultIsOpen())return;
-        inspector.update(c,s,{rig:opt.rig,portrait:opt.scale>1?780:442,yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale});
+        shotOpts={rig:opt.rig,portrait:opt.scale>1?780:442,yaw:opt.yaw,pitch:opt.pitch,light:opt.light,exhibition:opt.env,free:true,finishing:c.finishing??null,pouring:false,moving:false,stir:0,lifting:0,scale:opt.scale};
+        inspector.update(c,s,shotOpts);
         if(inspector.portraitReady(c)){ready=true;break}
         await new Promise(r=>setTimeout(r,120));
       }
       if(!ready){plate.textContent="Source image not ready";return}
-      const thumb=document.createElement("canvas");thumb.width=oc.width;thumb.height=Math.round(oc.width*oc.height/oc.width);
-      thumb.getContext("2d",{willReadFrequently:true}).drawImage(oc,0,0,thumb.width,thumb.height);matte(thumb);
+      let thumb;
+      if(opticalAlpha(opt))thumb=opticalPortrait(c,s,shotOpts);
+      else{thumb=document.createElement("canvas");thumb.width=oc.width;thumb.height=Math.round(oc.width*oc.height/oc.width);
+      thumb.getContext("2d",{willReadFrequently:true}).drawImage(oc,0,0,thumb.width,thumb.height);matte(thumb);}
       const blob=await encodePortrait(cacheKey,thumb);
       if(!blob)throw Error("Portrait encoding failed");
       if(epoch!==catalogueEpoch||!vaultIsOpen())return;
@@ -1280,7 +1303,7 @@ function engine(){
             zoomRail.textContent=near?"Fit":"Closer"
           },row)
         }
-        if(nodes.length)vbutton("Index ↗",()=>{
+        if(nodes.length)vbutton("Index ↗︎",()=>{
           const old=dock.querySelector(".index");if(old){old.remove();return}
           const grid=V("div","index register",null,dock)
           nodes.forEach((n,i)=>vbutton(String(i+1).padStart(3,"0")+" · "+labelOf(n),()=>{
@@ -1850,13 +1873,13 @@ function engine(){
     const note=document.createElement("p");note.textContent="Choose a vessel, or shape your own. Clear resin follows the same contour from pour to finished object.";fields.append(note);
     const grid=document.createElement("div");grid.className="mold-grid";for(const name of MoldAtelier.names.filter(n=>n!=="Custom")){let b=document.createElement("button"),cv=document.createElement("canvas"),label=document.createElement("span");cv.width=90;cv.height=80;drawMoldIcon(cv,name);label.textContent=name;b.append(cv,label);b.setAttribute("aria-pressed",String(drafts.mold===name));b.onclick=()=>{chooseMold(name);openAtelier()};grid.append(b)}fields.append(grid);
     const title=document.createElement("small");title.className="supply-heading";title.textContent="Body profile";fields.append(title);const prof=document.createElement("div");prof.className="mold-profiles";for(const name of Object.keys(MoldAtelier.profiles)){let b=document.createElement("button"),bar=document.createElement("i");bar.style.height=(8*MoldAtelier.profiles[name])+"px";b.append(bar,document.createTextNode(name));b.setAttribute("aria-pressed",String((drafts.profile||"Classic")===name));b.onclick=()=>{drafts.profile=name;change();openAtelier()};prof.append(b)}fields.append(prof);
-    button("Shape your own ＋",()=>openSculpt(),true);
+    button("Shape your own",()=>openSculpt(),true);
     if(savedMolds.length){let label=document.createElement("small");label.className="supply-heading";label.textContent="Your saved molds";fields.append(label);for(const m of savedMolds)button(m.name,()=>{chooseMold("Custom",m.radii);openAtelier()},true)}
     button("Use this mold",()=>sheet.close(),true).classList.add("atelier-commit")
   }
   function openSculpt(){edit("Sculpt a silhouette");let r=[...(drafts.mold==="Custom"&&MoldAtelier.validShape(drafts.customShape)?drafts.customShape:MoldAtelier.radii("Pebble"))],idx=0,drag=null;let note=document.createElement("p");note.textContent="Pull the perimeter points in or out. Create a soft asymmetry, a deep notch or an organic vessel.";fields.append(note);
     let cv=document.createElement("canvas");cv.className="sculpt-canvas";cv.width=cv.height=320;cv.tabIndex=0;cv.setAttribute("aria-label","Shape editor. Arrow left and right select point; arrow up and down change radius.");fields.append(cv);const g=cv.getContext("2d");
-    function draw(){g.clearRect(0,0,320,320);g.fillStyle="#e5ded2";g.fillRect(0,0,320,320);g.save();g.translate(160,160);g.scale(1,-1);g.strokeStyle="#bdb4a6";g.setLineDash([2,5]);for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.moveTo(0,0);g.lineTo(132*Math.cos(a),132*Math.sin(a));g.stroke()}g.setLineDash([]);g.beginPath();MoldAtelier.contour("Custom",r).forEach(([x,y],i)=>i?g.lineTo(x*126,y*126):g.moveTo(x*126,y*126));g.closePath();let gr=g.createRadialGradient(-35,45,10,0,0,150);gr.addColorStop(0,"#fff9");gr.addColorStop(1,"#9eaaa6");g.fillStyle=gr;g.fill();g.strokeStyle="#faf7ed";g.lineWidth=3;g.stroke();for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.arc(r[i]*126*Math.cos(a),r[i]*126*Math.sin(a),i===idx?7:4,0,2*Math.PI);g.fillStyle=i===idx?"#983931":"#6c645a";g.fill()}g.restore()}
+    function draw(){g.clearRect(0,0,320,320);g.fillStyle="#e5ded2";g.fillRect(0,0,320,320);g.save();g.translate(160,160);g.scale(1,-1);g.strokeStyle="#bdb4a6";g.setLineDash([2,5]);for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.moveTo(0,0);g.lineTo(132*Math.cos(a),132*Math.sin(a));g.stroke()}g.setLineDash([]);g.beginPath();MoldAtelier.contour("Custom",r).forEach(([x,y],i)=>i?g.lineTo(x*126,y*126):g.moveTo(x*126,y*126));g.closePath();let gr=g.createRadialGradient(-35,45,10,0,0,150);gr.addColorStop(0,"#fff9");gr.addColorStop(1,"#9eaaa6");g.fillStyle=gr;g.fill();g.strokeStyle="#faf7ed";g.lineWidth=3;g.stroke();for(let i=0;i<16;i++){let a=i*Math.PI/8;g.beginPath();g.arc(r[i]*126*Math.cos(a),r[i]*126*Math.sin(a),i===idx?7:4,0,2*Math.PI);g.fillStyle=i===idx?"#0759ad":"#6c645a";g.fill()}g.restore()}
     function pointer(e){let b=cv.getBoundingClientRect();return [(e.clientX-b.left)*320/b.width-160,160-(e.clientY-b.top)*320/b.height]}
     cv.onpointerdown=e=>{let [x,y]=pointer(e);idx=(Math.round(Math.atan2(y,x)*8/Math.PI)+16)%16;drag=e.pointerId;cv.setPointerCapture(e.pointerId);cv.onpointermove(e)};
     cv.onpointermove=e=>{if(drag!==e.pointerId)return;let [x,y]=pointer(e),a=idx*Math.PI/8;r[idx]=E.clamp((x*Math.cos(a)+y*Math.sin(a))/126,.35,1.05);draw()};cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=()=>drag=null;

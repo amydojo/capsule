@@ -994,7 +994,7 @@ export function createStudio(canvas, queue, E) {
   function update(
     c,
     s,
-    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal, displayWidth, qualityTarget, editingVolume, presentationTiming },
+    { yaw, pitch, light, free, pouring, stir, lifting, scale, moving, motion, finishing, exhibition, portrait, rig, focal, displayWidth, qualityTarget, editingVolume, presentationTiming, backdrop },
   ) {
     modern = !c.id || c.renderer === "press-006" || c.renderer === "press-007" || c.renderer === "press-008";
     const fast = moving || pouring || stir > 0 || lifting > 0;
@@ -1236,6 +1236,12 @@ export function createStudio(canvas, queue, E) {
     }
     u.heights.value.fromArray(depths.map((d, i) => d / (counts[i] || 1)));
     const query=startGPU(q);
+    // 037 optical alpha: a portrait may be exposed against a solid measured backdrop (black, then white).
+    // three.js draws the background into the transmission pass, so the difference between the two exposures is
+    // the resin's own transmittance. Material, lighting and shading are unchanged; only the backdrop colour differs.
+    // The wall shadow and refracted pool belong to the photographic backdrop; with the backdrop measured away they
+    // would float as a dark plate seen through clear resin. Each normal update restores them (PHOTON branch above).
+    if(backdrop!=null){workshopBackdrop.visible=shadow.visible=projected.visible=pool.visible=false;if(scene.background?.isColor)scene.background.setHex(backdrop);else scene.background=new T.Color(backdrop)}
     try{castPhoton(c,exhibitionMode,studio,m);expose(width, split);renderer.render(scene, camera)}finally{endGPU(query,q)}
     if (failure) throw Error(failure);
     q.cpuMs=performance.now()-began;q.gpuPending=!!query;
