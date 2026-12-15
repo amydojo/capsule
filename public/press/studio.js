@@ -669,6 +669,8 @@ function engine(){
   // VAULT 018: collection is a separate curatorial layer, never a rewrite of the record.
   const vaultMetaKey=KEY+".curation.018";
   let disposeField=null,catalogueEpoch=0, portraitDB, vaultFilter="All objects";
+  // 036: last rendered architecture survives Keep close/reopen (warm open reuses identical geometry).
+  const archCache={key:"",layers:null,parallax:0};
   let vaultMeta=Object.create(null);
   try {const v=vaultStudy?{}:JSON.parse(localStorage.getItem(vaultMetaKey)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))vaultMeta=Object.assign(Object.create(null),v);}catch{}
   const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
@@ -745,7 +747,9 @@ function engine(){
   const museumWord=document.createElement("span");museumWord.textContent="CAPSULE";museumHeader.append(museumBack,museumWord);
   // 036: the canon places the Vault return action top-right, where the workbench's Keep toggle sits.
   // The compatibility click of the tap that opened Keep must not land on it and close Keep again.
-  {const back=museumBack.onclick;museumBack.onclick=e=>{if(e?.detail&&performance.now()-(exhibition.openedAt||0)<450)return;back(e)}}
+  {const back=museumBack.onclick,from=exhibition.openedFrom={x:-99,y:-99};
+   document.addEventListener("pointerup",e=>{if(exhibition.hidden){from.x=e.clientX;from.y=e.clientY}},true);
+   museumBack.onclick=e=>{if(e?.detail&&performance.now()-(exhibition.openedAt||0)<450&&Math.hypot(e.clientX-from.x,e.clientY-from.y)<12)return;back(e)}}
   const museumMain=document.querySelector("main");
   function vaultIsOpen(){return !exhibition.hidden}
   function closeExhibition(){
@@ -1172,7 +1176,7 @@ function engine(){
     function resumeJobs(){const resume=wake;wake=null;resume?.()}
     // 036 · VAULT 032 architecture: dimensional rails rendered on demand into cached layers
     // around the unchanged DOM relics. No WebGL → the CSS rails remain as the fallback.
-    const arch={key:"",layers:null,timer:0,failed:false,busy:false,parallax:0,raf:0};
+    const arch={key:archCache.key,layers:archCache.layers,timer:0,failed:false,busy:false,parallax:archCache.parallax,raf:0};
     function architecture(){clearTimeout(arch.timer);arch.timer=setTimeout(buildArchitecture,90)}
     function mountArchitecture(){
       const L=arch.layers;if(!L||editing)return;
@@ -1204,7 +1208,7 @@ function engine(){
         if(!out){arch.failed=true;return}
         for(const [name,c] of [["far",out.far],["mid",out.mid],["near",out.near]]){c.className="arch arch-"+name;c.setAttribute("aria-hidden","true");c.style.height=(name==="far"?out.farHeight:spec.height)+"px"}
         arch.layers?.far.remove();arch.layers?.mid.remove();arch.layers?.near.remove();
-        arch.layers=out;arch.key=key;arch.parallax=spec.parallax;mountArchitecture();
+        arch.layers=out;arch.key=key;arch.parallax=spec.parallax;Object.assign(archCache,{key,layers:out,parallax:spec.parallax});mountArchitecture();
       }catch(e){arch.failed=true;console.warn("Architecture unavailable",e)}
       finally{arch.busy=false;if(arch.key!==key&&!arch.failed)architecture()}
     }
