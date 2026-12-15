@@ -2,7 +2,7 @@ import {lightingCachePrefix} from "./research/lighting-026.mjs";
 import {blank as blankFinish,validFinish,variant as finishVariant,TOOLS as finishTools} from "./research/finishing.mjs";
 import {names,palettes,formula,seedMix,modes} from "./research/alchemy.mjs";
 import {freezeRecord,completeRelease} from "./research/release.mjs";
-import {Pull,pose,cue,touchSound,snap} from "./research/breaking.mjs";
+import {Pull,pose,cue,touchSound,snap,detent} from "./research/breaking.mjs";
 import {validatePressing as validateRecord,equivalent} from "./research/recovery.mjs";
 import {VERSION as CURE_VERSION,makeRecipe as makeCureRecipe,snapshot as cureSnapshot} from "./research/studio-cure.mjs";
 import {MoldAtelier} from "./atelier.js";
@@ -2125,7 +2125,11 @@ function engine(){
   function pourStep(now) {
     if (!flow) return;
     const { start, time, pigment } = flow;
+    const before=drafts.fill;
     drafts.fill = Math.min(1, start + Math.max(0, now - time) / 2450);
+    // 036: quarter-fill detents and a firmer stop at full (haptic where supported, short click).
+    if(drafts.fill===1&&before<1){if(!reduced)navigator.vibrate?.([8,30,12]);detent(1.4)}
+    else if(Math.floor(drafts.fill*4)>Math.floor(before*4)){if(!reduced)navigator.vibrate?.(5);detent(.7)}
     if (drafts.layers.length === 3)
       drafts.layers[2] = { end: drafts.fill, pigment };
     else drafts.layers[flow.index] = { end: drafts.fill, pigment };
@@ -2137,6 +2141,7 @@ function engine(){
   const pour = $("pour");
   function beginPour() {
     if (paint || flow || delivery || touches.size) return;
+    touchSound();
     if (drafts.fill === 1) {
       prepareSeal();
       return;
@@ -2367,7 +2372,9 @@ function engine(){
   }
   function setDose(v){
     const next=Math.max(1,Math.min(100,Math.round(v)))/100
-    if(!reduced&&Math.floor(next*10)!==Math.floor(dose*10))navigator.vibrate?.(4)
+    // 036: each 0.10 notch is a detent: haptic + audible click (audio only after a user gesture armed it).
+    if(Math.round(next*100)%10===0&&Math.round(next*100)!==Math.round(dose*100)){if(!reduced)navigator.vibrate?.(6);detent(next===1||next===.01?1.4:1)}
+    else if(!reduced&&Math.floor(next*10)!==Math.floor(dose*10))navigator.vibrate?.(4)
     dose=next;showDose()
   }
   const dial=$("dial")
@@ -2378,19 +2385,24 @@ function engine(){
   }
   dial.onpointerdown=e=>{
     if(!e.isPrimary||paint||flow)return
-    dial.setPointerCapture(e.pointerId);spin={id:e.pointerId,a:bearing(e),start:dose,q:dose*100}
+    touchSound();dial.setPointerCapture(e.pointerId);spin={id:e.pointerId,a:bearing(e),start:dose,q:dose*100}
   }
   dial.onpointermove=e=>{
     if(e.pointerId!==spin?.id)return
     const a=bearing(e)
-    spin.q=Math.max(1,Math.min(100,spin.q+((a-spin.a+540)%360-180)/3))
+    // 036: notch resistance — rotation within ±1.5 units of a detent advances at half rate.
+    const delta=((a-spin.a+540)%360-180)/3,notch=Math.abs(spin.q-Math.round(spin.q/10)*10)<1.5?.5:1
+    spin.q=Math.max(1,Math.min(100,spin.q+delta*notch))
     spin.a=a;setDose(spin.q)
   }
-  dial.onpointerup=e=>{if(e.pointerId===spin?.id)spin=null}
+  dial.onpointerup=e=>{if(e.pointerId!==spin?.id)return;const n=Math.round(spin.q/10)*10;if(Math.abs(spin.q-n)<1.5)setDose(Math.max(1,n));spin=null}
   dial.onpointercancel=dial.onlostpointercapture=e=>{if(e.pointerId===spin?.id){dose=spin.start;spin=null;showDose()}}
   dial.onkeydown=e=>{
     const step={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,Home:-100,End:100}[e.key]
-    if(step){e.preventDefault();setDose(dose*100+step)}
+    if(step){e.preventDefault();setDose(dose*100+step);return}
+    // 036: PageUp/PageDown move notch to notch.
+    const page={PageUp:1,PageDown:-1}[e.key]
+    if(page){e.preventDefault();const q=Math.round(dose*100);setDose(page>0?Math.floor(q/10)*10+10:Math.ceil(q/10)*10-10)}
   }
   document.addEventListener("visibilitychange",()=>{if(document.hidden){stopPour();if(spin){dose=spin.start;spin=null;showDose()}}})
   $("resume").onclick=()=>{if(!viewBusy()&&(!finishActive||confirm("Discard unsaved finish?")))tab("bench")}

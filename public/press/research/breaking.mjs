@@ -116,3 +116,8 @@ export function snap(drive){
   tone(108,63,.073,.205,.016)
   tone(1450,1110,.012,.195,.083)
 }
+// 036: a short mechanical detent for rotary instruments (additive; existing cues unchanged).
+export function detent(strength=1){
+  tone(2300,1650,.018*strength,.022)
+  tone(190,120,.02*strength,.035)
+}
