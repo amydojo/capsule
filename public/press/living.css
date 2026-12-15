@@ -99,3 +99,18 @@ body.living #bench #pigments{background:none;border-radius:0}
 body.living #bench #mixing::after{content:none!important}
 body.living #desk #kept #finishStart{color:white}
 body.living #bench #pigments button:focus-visible,:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+body #seal{border-radius:0;max-height:92dvh}
+body #seal :is(p,small){color:#f3efe4}
+body #seal #failure{color:#ffcd54}
+body #seal #bolt{appearance:none;background:repeating-linear-gradient(90deg,#777 0 1px,transparent 1px 18px) center/100% 8px no-repeat #101011;border:1px solid #746f67;padding:3px}
+#bolt::-webkit-slider-thumb{appearance:none;background:repeating-linear-gradient(90deg,#f4482d 0 4px,#ad3627 4px 6px);width:44px;height:44px}
+#seal::backdrop{background:#17161885}
+body #exhibition .transit .girder{background-color:#514f4d8c}
+body #exhibition .transit .girder:before{box-shadow:inset 0 -4px 7px #fff6}
+body #exhibition .transit .girder:after{background-size:9cqw 12cqw}
+body #exhibition .composition.transit{min-height:134cqw}
+body #exhibition .track035{container-type:inline-size}
+body #exhibition .track035.near .composition.transit{min-height:208cqw}
+body #exhibition .track035 .object-name{font:36px Arial}
+body #exhibition .track035 .object-name~button{display:block;background:var(--blue);color:white;width:100%;margin-bottom:8px}
+@media(min-width:850px){body #exhibition .composition.transit,body #exhibition .track035.near .composition.transit{min-height:0}}
