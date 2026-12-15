@@ -1098,11 +1098,21 @@ function engine(){
     let wasWide=wideQuery.matches,resizeEncounter=null;
     const widePattern=[[26,24,49,-12],[65,18,32,15],[85,44,32,-18],[48,55,43,8],[14,51,32,-13]];
     function defaultPosition(i){
+      const wide=wideQuery.matches&&!gravity&&!lum&&!aff;
+      if(wide&&entries.length>1&&!lab.has("study")){
+        // 036 · unarranged wide collections ride the crossing rails (same geometry as vault-architecture).
+        // Saved arrangements never reach this path.
+        const row=Math.floor(i/10),k=i%10,onA=k%2===0,slot=Math.floor(k/2),count=Math.min(10,entries.length-row*10),per=Math.ceil(count/2);
+        const w=Math.max(9,Math.min(17,64/Math.max(2,per)));
+        // Rails cross near x≈26%: rail A (rising) takes the right span, rail B the left, interleaved.
+        const x=per===1?(onA?66:22):onA?40+slot*(52/(per-1)):6+slot*(52/(per-1));
+        const angle=onA?-.24:.24,cy=(46+row*58)+(onA?-6:6),deckTop=cy-4.6*.36+Math.tan(angle)*(x-50);
+        return {field:true,x,y:deckTop-.3*w*540/520,w,r:0,pose:i%3}
+      }
       if(!independent&&!lab.has("study")){
         const row=Math.floor(i/3),col=i%3-(Math.min(entries.length-row*3,3)-1)/2
         return {field:true,x:50+col*30,y:27+row*43+(row%2?-1:1)*col*6,w:32,r:0,pose:i%3}
       }
-      const wide=wideQuery.matches&&!gravity&&!lum&&!aff;
       const [a,h,w,r]=(wide?widePattern:pattern)[i%5];
       const single=entries.length===1;
       return {field:true,x:single?50:Math.floor(i/5)%2?100-a:a,y:single?(wide?40:76):h+Math.floor(i/5)*(wide?83:182),w:single?(wide?70:96):w,r:single?0:r,pose:[0,1,2,0,1][i%5]}
@@ -1157,6 +1167,44 @@ function engine(){
     };
     let wake=null;
     function resumeJobs(){const resume=wake;wake=null;resume?.()}
+    // 036 · VAULT 032 architecture: dimensional rails rendered on demand into cached layers
+    // around the unchanged DOM relics. No WebGL → the CSS rails remain as the fallback.
+    const arch={key:"",layers:null,timer:0,failed:false,busy:false,parallax:0,raf:0};
+    function architecture(){clearTimeout(arch.timer);arch.timer=setTimeout(buildArchitecture,90)}
+    function mountArchitecture(){
+      const L=arch.layers;if(!L||editing)return;
+      if(!L.far.isConnected){field.prepend(L.far,L.mid);field.append(L.near)}
+      field.classList.add("architected");parallax();
+    }
+    function parallax(){arch.raf=0;const L=arch.layers;if(L)L.far.style.translate="0 "+Math.round(Math.min(exhibition.scrollTop*.18,arch.parallax))+"px"}
+    function onArchScroll(){if(!reduced&&arch.layers&&!arch.raf)arch.raf=requestAnimationFrame(parallax)}
+    exhibition.addEventListener("scroll",onArchScroll,{passive:true});
+    async function buildArchitecture(){
+      if(epoch!==catalogueEpoch||arch.failed||arch.busy||editing||lab.has("study")||!nodes.length)return;
+      const W=field.clientWidth,H=field.clientHeight;if(!W||!H)return;
+      const cq=W/100,rows=Math.max(field.classList.contains("transit")?Math.max(3,Math.ceil(entries.length/3)):0,Math.ceil((H-38*cq)/(43*cq))+1);
+      const wideField=wideQuery.matches&&field.classList.contains("transit");
+      const rails=[];
+      // Wide (VAULT 032 · 06): two long rails cross as an X through the panoramic hall, repeating down the field.
+      if(wideField)for(let r=0;r*58*cq<H;r++){const y=(46+r*58)*cq;rails.push({cx:W*.5,cy:y-6*cq,length:W*1.5,angle:-.24,truss:4.6*cq},{cx:W*.5,cy:y+6*cq,length:W*1.5,angle:.24,truss:4.6*cq})}
+      else for(let r=0;r<rows;r++)rails.push({cx:W/2,cy:(38+r*43+4.5)*cq,length:W*1.32,angle:(r%2?-1:1)*11.31*Math.PI/180,truss:7*cq});
+      const carriers=nodes.filter(n=>!n.b.hidden).map(n=>{const w=n.pos.w/100*W;return {x:Math.round(n.pos.x/100*W),y:Math.round(n.pos.y/100*W+.3*w*540/520),w:Math.round(.52*w)}});
+      const reach=reduced?0:Math.max(0,exhibition.scrollHeight-exhibition.clientHeight)*.18;
+      const spec={width:W,height:Math.ceil(H),rails,carriers,wide:wideQuery.matches,dark:env==="conservation",parallax:Math.ceil(reach)};
+      const key=JSON.stringify(spec);
+      if(key===arch.key){mountArchitecture();return}
+      arch.busy=true;
+      try{
+        const {renderArchitecture}=await import("./vault-architecture.mjs");
+        if(epoch!==catalogueEpoch)return;
+        const out=renderArchitecture(spec);
+        if(!out){arch.failed=true;return}
+        for(const [name,c] of [["far",out.far],["mid",out.mid],["near",out.near]]){c.className="arch arch-"+name;c.setAttribute("aria-hidden","true");c.style.height=(name==="far"?out.farHeight:spec.height)+"px"}
+        arch.layers?.far.remove();arch.layers?.mid.remove();arch.layers?.near.remove();
+        arch.layers=out;arch.key=key;arch.parallax=spec.parallax;mountArchitecture();
+      }catch(e){arch.failed=true;console.warn("Architecture unavailable",e)}
+      finally{arch.busy=false;if(arch.key!==key&&!arch.failed)architecture()}
+    }
     function render(){
       resumeJobs();returning?.finish();touch=null;points.clear();gesture=null;field.replaceChildren();nodes=[];jobs=[];
       field.classList.toggle("edit",editing);frameRails()
@@ -1195,7 +1243,7 @@ function engine(){
         for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),field)
       }
       banner.textContent=(editing?"Curate.":"Objects.")+"  "+String(nodes.filter(n=>!n.b.hidden).length).padStart(2,"0")
-      height();controls();
+      height();controls();architecture();
     }
     function line(){return V("div","curation-row",null,dock)}
     function controls(){
@@ -1505,9 +1553,9 @@ function engine(){
       if(resizeEncounter)resizeEncounter();if(returning)reattach()
     }
     window.addEventListener("resize",onViewport);
-    const resize=new ResizeObserver(()=>{if(epoch!==catalogueEpoch){resize.disconnect();window.removeEventListener("resize",onViewport);resumeJobs();return}nodes.forEach(place);height();if(returning)reattach()});resize.observe(field);
+    const resize=new ResizeObserver(()=>{if(epoch!==catalogueEpoch){resize.disconnect();window.removeEventListener("resize",onViewport);resumeJobs();return}nodes.forEach(place);height();architecture();if(returning)reattach()});resize.observe(field);
     disposeField=()=>{
-      resize.disconnect();window.removeEventListener("resize",onViewport)
+      resize.disconnect();window.removeEventListener("resize",onViewport);exhibition.removeEventListener("scroll",onArchScroll);clearTimeout(arch.timer);cancelAnimationFrame(arch.raf)
       returning?.finish();resumeJobs()
       exhibition.onpointerdown=exhibition.onpointerup=exhibition.onpointercancel=null
       exhibition.removeEventListener("click",exhibition.guard,true)

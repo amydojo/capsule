@@ -22,3 +22,13 @@ body #exhibition:has(.composition) .dock .curation-row button{background:none;bo
 body #exhibition:has(.composition) .dock .curation-row button:is([aria-pressed=true],[aria-expanded=true]){color:var(--blue);border-bottom-color:var(--blue)}
 body #exhibition:has(.composition) .dock .curation-row .collection-command{font:600 14px var(--f-display)}
 body #exhibition .register button{font:500 clamp(22px,7vw,34px)/1 var(--f-display);text-align:left;padding:8px}
+/* VAULT 032 architecture layers (vault-architecture.mjs). Relics remain the interactive layer. */
+body #exhibition .composition .arch{position:absolute;left:0;top:0;width:100%;pointer-events:none;transition:opacity .45s,scale .7s cubic-bezier(.2,.8,.2,1)}
+body #exhibition .composition .arch-far{z-index:-2;transform-origin:50% 30%}
+body #exhibition .composition .arch-mid{z-index:-1}
+body #exhibition .composition .arch-near{z-index:30}
+body #exhibition .composition.architected,body #exhibition .composition.transit.architected{background:var(--paper,#f3efe4)}
+body #exhibition .composition.architected .girder,body #exhibition .composition.architected .relic:before{display:none}
+body #exhibition .composition.away .arch{opacity:.12}
+body #exhibition .composition.away .arch-far{opacity:.35;scale:1.06}
+@media(prefers-reduced-motion:reduce){body #exhibition .composition .arch{transition:none}body #exhibition .composition.away .arch-far{scale:none}}

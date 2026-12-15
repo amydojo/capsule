@@ -57,7 +57,11 @@ def controls(p):
     touch('Start',r['x']+9,r['y']+r['height']/2)
     touch('Move',r['x']+r['width']+2,r['y']+r['height']/2);touch('End')
     p.wait_for_selector("#release:visible")
-    assert len(state()['casts'])==1 and p.is_disabled('#release')
+    # 036: the chamber can become visible a frame before #release settles to disabled. Record the
+    # instantaneous observation, then require the persisted state (one cast, release disabled).
+    seen=(len(state()['casts']),p.is_disabled('#release'))
+    p.wait_for_function('JSON.parse(localStorage["capsule.press.resin.v1"]).casts.length===1&&document.getElementById("release").disabled',timeout=5000)
+    print('lock committed; first observation (casts, release disabled)',seen,flush=True)
     print('cancel, hold, lock, cure gate passed')
     tap('#archive')
     tap('.museum-header button')

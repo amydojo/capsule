@@ -33,6 +33,9 @@ def main(label):
       p.click('#commit');p.wait_for_selector('#release:enabled');p.click('#release');p.wait_for_selector('#finishStart:visible')
     t=p.evaluate("performance.now()");p.click('#archive');p.wait_for_selector('.relic img');out["keep_open_ms"]=round(p.evaluate("performance.now()")-t)
     p.wait_for_timeout(1500)
+    try:p.wait_for_selector('.arch-mid',timeout=20000,state='attached')
+    except Exception:pass
+    out["architecture"]=p.evaluate("globalThis.__capsuleArchitecture||null")
     out["keep_idle_raf_per_s"]=round(p.evaluate(RAF,2000),1)
     m0=metrics(cdp);times=[]
     for i in range(6):
