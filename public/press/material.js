@@ -1,4 +1,5 @@
 import {createQuality} from "./research/quality-024.mjs";
+import {lightingStudy} from "./research/lighting-026.mjs";
 import {SIZE as FINISH_SIZE,field as finishField} from "./research/finishing.mjs";
 import {field,N,D} from "./research/alchemy.mjs";
 import {deform} from "./research/elastic.mjs";
@@ -122,10 +123,16 @@ function add(parent, geo, mat, x = 0, y = 0, z = 0) {
 function standard(color, metalness = 0, roughness = 0.5) {
   return new T.MeshStandardMaterial({ color, metalness, roughness });
 }
-function environment(renderer) {
+function environment(renderer,profile) {
   const studio = new T.Scene();
-  studio.background = new T.Color(0.055, 0.051, 0.05);
-  for (const [x, y, z, w, h, power] of [
+  studio.background = profile?new T.Color(.019,.021,.023):new T.Color(0.055, 0.051, 0.05);
+  const cards=profile?[
+    [-3.7,2.5,2.8,1.3,5.8,13,profile.keyColor],
+    [3.4,1.1,-2.2,.44,5.2,17,profile.rimColor],
+    [-.8,3.6,-2.5,3.5,1.1,7,profile.rimColor],
+    [2.4,-1.8,3.2,2.2,3.1,1.5,0xe9edf2],
+    [0,1,-4,3,3,3.5,profile.rimColor]
+  ]:[
     [-3, 2, 2, 1, 6, 10],
     [2, 4, -1, 6, 2, 5],
     [3, 0, 1, 0.25, 5, 14],
@@ -133,12 +140,13 @@ function environment(renderer) {
     [0, 1, -4, 4, 5, 1.2],
     [-1, 2, 5, 4, 0.32, 4],
     [3.3, 2.1, 5, 0.46, 3, 4],
-  ]) {
+  ];
+  for(const [x,y,z,w,h,power,tint] of cards){
     const card = add(
       studio,
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({
-        color: new T.Color(power, power * 0.98, power * 0.95),
+        color: tint===undefined?new T.Color(power,power*.98,power*.95):new T.Color(tint).multiplyScalar(power),
       }),
       x,
       y,
@@ -365,6 +373,7 @@ export function createStudio(canvas, queue, E) {
     preserveDrawingBuffer: true,
   });
   let failure = "";
+  const {profile}=lightingStudy(location.search);
   const quality=createQuality(),gl=renderer.getContext();
   const timer=gl.getExtension("EXT_disjoint_timer_query_webgl2"),pending=[];
   let lastInteractive=null;
@@ -399,10 +408,13 @@ export function createStudio(canvas, queue, E) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 520 / 540, 0.05, 30);
   camera.position.z = 4.78;
-  scene.environment = environment(renderer);
+  scene.environment = environment(renderer,profile);
   const key = new T.DirectionalLight(0xfff0df, 1.45);
   key.position.set(-3, 4, 5);
   scene.add(key);
+  // Back/edge illumination complements the asymmetric PMREM strip rig.
+  const rim=profile?new T.DirectionalLight(profile.rimColor,profile.rim):null;
+  if(rim){rim.position.set(3.5,1.5,-3);rim.layers.enableAll();scene.add(rim);}
   const random = E.rng(400);
   const paper = texture(768, (g, n) => {
     const im = g.createImageData(n, n);
@@ -482,8 +494,11 @@ export function createStudio(canvas, queue, E) {
     0.034,
   );
   pin.rotation.x = Math.PI / 2;
-  const silicone = standard(0x827e77, 0, 0.65),
-    base = standard(0xc5beb0);
+  const silicone=profile?new T.MeshPhysicalMaterial({
+    color:profile.silicone,metalness:0,roughness:profile.roughness,ior:1.43,
+    clearcoat:.10,clearcoatRoughness:.48,sheen:.16,sheenColor:0x9ca8aa,sheenRoughness:.76
+  }):standard(0x827e77,0,.65);
+  const base=profile?new T.MeshPhysicalMaterial({color:profile.base,roughness:.51,metalness:0,ior:1.43,clearcoat:.06,clearcoatRoughness:.58}):standard(0xc5beb0);
   const shadow = add(
     scene,
     new T.PlaneGeometry(4.45, 4.45),
@@ -535,6 +550,10 @@ export function createStudio(canvas, queue, E) {
     const q=projected.material.uniforms;
     q.strength.value=exhibitionMode?(studio?.24:.20):.34;
     q.radius.value=.010+.006*Math.max(0,m?.z??0);
+    if(profile){
+      q.strength.value=exhibitionMode?(studio?profile.shadow*.76:profile.shadow*.55):profile.shadow;
+      q.radius.value=profile.spread+.008*Math.max(0,m?.z??0);
+    }
     q.tint.value.setHex(exhibitionMode?0x292521:0x493d33);
     resinMask.uniforms.strength.value=Math.min(.86,Math.max(.12,1-glass.transmission+.16*c.density));
     maskScene.clear();
@@ -1039,6 +1058,26 @@ export function createStudio(canvas, queue, E) {
       renderer.toneMappingExposure=(night?1.22:cool?1.06:1.04)*(c.material==="Milk"?.91:1);
       shadow.material.opacity=night?.27:cool?.15:.21;
     }else scene.environmentRotation.x=scene.environmentRotation.y=0;
+    if(profile){
+      // Preserve user-selected examination rigs. Rebalance rather than replace their colors.
+      if(!studio){
+        key.position.set(-profile.side*Math.cos(angle+.12),profile.height+1.35*Math.sin(angle),profile.depth);
+        key.color.setHex(profile.keyColor);
+        key.intensity=profile.key*(exhibitionMode?1.07:1)+(m?.flash??0)*1.35;
+        scene.environmentIntensity=profile.fill;
+        renderer.toneMappingExposure=profile.exposure*(c.material==="Milk"?.98:1);
+      }else{
+        key.intensity*=1.10;
+        scene.environmentIntensity*=Math.max(.63,profile.fill);
+        key.position.z=Math.max(3.7,key.position.z);
+      }
+      const az=Math.atan2(key.position.y,key.position.x);
+      rim.position.set(-Math.cos(az)*3.8,-Math.sin(az)*1.7+1.2,-3.0);
+      rim.color.setHex(studio?(night?0xbadfff:cool?0xf3f9ff:0xffe0b7):profile.rimColor);
+      rim.intensity=profile.rim*(studio?1.10:1);
+      workshopBackdrop.material.color.setHex(profile.backdrop);
+      glass.userData.fields.lightRig.value.set(Math.cos(az),Math.sin(az),profile.edge*(c.material==="Milk"?.35:c.material==="Opal"?.74:1));
+    }
     if(m)shadow.material.opacity=(.74-.37*m.clear)*(1-.46*m.z);
     shadow.position.set(modern ? 0.16 : 0.1, modern ? -0.17 : -0.11, -1.47);
     bore.material.metalness = modern ? 0.46 : 0.8;
@@ -1049,6 +1088,7 @@ export function createStudio(canvas, queue, E) {
     backMat.roughness = modern ? 0.072 : 0.105;
     base.color.setHex(modern ? 0xded7c7 : 0xc5beb0);
     silicone.color.setHex(modern ? 0x797570 : 0x827e77);
+    if(profile){silicone.color.setHex(profile.silicone);base.color.setHex(profile.base);}
     glass.userData.fields.tag.value = shape === "Tag" ? 1 : 0;
     pin.visible = shape === "Tag" && tray.visible;
     pin.position.y=.805+tray.position.y;
@@ -1160,6 +1200,7 @@ export function createStudio(canvas, queue, E) {
       projected.visible=true;
       // Preserve the artistic caustic proxy but align it with the actual projected mask.
       pool.visible=!!studio&&!milk;
+      if(profile)pool.visible=free&&!tray.visible&&!milk&&c.fill>.95;
       const lightDirection=glass.userData.fields.inclusionLight.value;
       lightDirection.set(key.position.x,key.position.y).normalize().multiplyScalar(.075);
     }
@@ -1175,6 +1216,7 @@ export function createStudio(canvas, queue, E) {
         q.shapeMask.value=maskTarget.texture;
         q.axis.value.copy(glass.userData.fields.inclusionLight.value).normalize();
         q.gain.value*=.55;
+        if(profile)q.gain.value=profile.pool*glass.transmission*(c.material==="Opal"?.68:1);
       }
     }
     const split = modern && c.objects.length > 0 && c.fill >= 0.98;
