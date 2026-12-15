@@ -1,0 +1,54 @@
+{
+ "photon-024": {
+  "portraits": [
+   {
+    "label": "Opal tag",
+    "opaquePx": 94255,
+    "translucentShare": 0.279,
+    "meanAlpha": 0.901
+   },
+   {
+    "label": "Milk tag",
+    "opaquePx": 96947,
+    "translucentShare": 0.021,
+    "meanAlpha": 0.987
+   },
+   {
+    "label": "Clear tag",
+    "opaquePx": 83840,
+    "translucentShare": 0.281,
+    "meanAlpha": 0.815
+   }
+  ],
+  "optics": {
+   "portraits": 0,
+   "ms": 0
+  }
+ },
+ "optical-037": {
+  "portraits": [
+   {
+    "label": "Opal tag",
+    "opaquePx": 67940,
+    "translucentShare": 0.952,
+    "meanAlpha": 0.629
+   },
+   {
+    "label": "Milk tag",
+    "opaquePx": 66496,
+    "translucentShare": 0.284,
+    "meanAlpha": 0.925
+   },
+   {
+    "label": "Clear tag",
+    "opaquePx": 60266,
+    "translucentShare": 0.984,
+    "meanAlpha": 0.367
+   }
+  ],
+  "optics": {
+   "portraits": 3,
+   "ms": 3200.0999999998603
+  }
+ }
+}

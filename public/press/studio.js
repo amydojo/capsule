@@ -1139,6 +1139,12 @@ function engine(){
         const angle=onA?-.24:.24,cy=(46+row*58)+(onA?-6:6),deckTop=cy-4.6*.36+Math.tan(angle)*(x-50);
         return {field:true,x,y:deckTop-.3*w*540/520,w,r:0,pose:i%3}
       }
+      if(!independent&&!lab.has("study")&&entries.length<=2){
+        // 037 · a sparse collection is exhibited, not stranded: one or two objects ride the first rail at a
+        // larger scale, resting on its deck (deck top 37.5 at centre, slope tan 11.31°). Saved arrangements win.
+        const x=entries.length===1?50:i?70:30,w=entries.length===1?44:34;
+        return {field:true,x,y:37.5+.2*(x-50)-.3*w*540/520,w,r:0,pose:i%3}
+      }
       if(!independent&&!lab.has("study")){
         const row=Math.floor(i/3),col=i%3-(Math.min(entries.length-row*3,3)-1)/2
         return {field:true,x:50+col*30,y:27+row*43+(row%2?-1:1)*col*6,w:32,r:0,pose:i%3}
@@ -1212,7 +1218,10 @@ function engine(){
     async function buildArchitecture(){
       if(epoch!==catalogueEpoch||arch.failed||arch.busy||editing||lab.has("study")||!nodes.length)return;
       const W=field.clientWidth,H=field.clientHeight;if(!W||!H)return;
-      const cq=W/100,rows=Math.max(field.classList.contains("transit")?Math.max(3,Math.ceil(entries.length/3)):0,Math.ceil((H-38*cq)/(43*cq))+1);
+      const cq=W/100;let rows=Math.max(field.classList.contains("transit")?Math.max(3,Math.ceil(entries.length/3)):0,Math.ceil((H-38*cq)/(43*cq))+1);
+      // 037 · sparse collections: only the rails that carry objects plus one receding gallery rail; the hall carries
+      // the rest of the field instead of a ladder of empty rails. Rails follow saved positions too.
+      if(entries.length<=2)rows=Math.min(rows,Math.max(2,...nodes.map(n=>Math.floor((n.pos.y+.3*n.pos.w*540/520-38)/43)+2)));
       const wideField=wideQuery.matches&&field.classList.contains("transit");
       const rails=[];
       // Wide (VAULT 032 · 06): two long rails cross as an X through the panoramic hall, repeating down the field.

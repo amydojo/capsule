@@ -117,3 +117,24 @@ body.living #stage :is(#home,#recenter,#lift){border-radius:0!important;backgrou
   color:var(--carbon)!important;font:500 11px var(--f-mono)!important;letter-spacing:.04em;text-transform:uppercase;backdrop-filter:none}
 body.living #stage #recenter{border-left:0!important}
 body.living #stage :is(#home,#recenter,#lift):active{background:var(--carbon)!important;color:var(--ivory)!important}
+
+/* 03 · Finishing instruments. Fault: the 016 finishing rack kept the rounded floating-pill column with a
+   shadowed, outlined pressed state; finish actions were generic bordered buttons. Same compartment canon as
+   the workbench rack: a carbon-framed column of square cells, mono labels, blue when engaged. */
+body.living #finishRack{border-radius:0!important;background:var(--ivory)!important;border:1px solid var(--carbon)!important;box-shadow:none!important;padding:0!important;gap:0!important}
+body.living #finishRack button{border-radius:0!important;box-shadow:none!important;background:transparent!important;border-bottom:1px solid #20232433!important;
+  font:500 9px var(--f-mono)!important;letter-spacing:.05em;text-transform:uppercase;color:var(--carbon)!important}
+body.living #finishRack button:last-child{border-bottom:0!important}
+body.living #finishRack button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}
+body.living #finishRack button[aria-pressed=true]::after{display:none}
+body.living #finish .finish-heading{border-bottom:1px solid var(--carbon);padding-bottom:6px}
+body.living #finish .finish-heading #finishLabel{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase}
+body.living #finish .finish-heading button{font:500 12px var(--f-text)!important;color:var(--carbon)!important;background:none!important;border:0!important}
+body.living #finishNote{font:500 10px/1.4 var(--f-mono)!important;color:var(--carbon)!important;letter-spacing:.04em;text-transform:uppercase;opacity:.7}
+body.living #finish .finish-actions{gap:0!important;border:1px solid var(--carbon)}
+body.living #finish .finish-actions #finishDone{border:0!important;border-radius:0!important;background:var(--ivory)!important;color:var(--carbon)!important;font:500 12px var(--f-mono)!important;letter-spacing:.06em;text-transform:uppercase;min-height:52px}
+body.living #finish .finish-actions #finishSave:disabled{background:#2023242e!important;color:#20232499!important;opacity:1}
+body.living :is(#finishMetals,#finishFindings){gap:0!important;border:1px solid var(--carbon)}
+body.living :is(#finishMetals,#finishFindings) button{border-radius:0!important;border:0!important;border-right:1px solid #20232433!important;background:transparent!important;font:500 10px var(--f-mono)!important;text-transform:uppercase;letter-spacing:.05em;color:var(--carbon)!important}
+body.living :is(#finishMetals,#finishFindings) button:last-child{border-right:0!important}
+body.living :is(#finishMetals,#finishFindings) button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}

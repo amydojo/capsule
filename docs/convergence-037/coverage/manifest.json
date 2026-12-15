@@ -1,0 +1,673 @@
+{
+ "url": "local static server /press/",
+ "browser": "Chromium (headless, SwiftShader)",
+ "states": [
+  {
+   "state": "01-bench-resin",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-01-bench-resin.jpg",
+   "reached": true
+  },
+  {
+   "state": "02-sheet-recipe-cure",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-02-sheet-recipe-cure.jpg",
+   "reached": true
+  },
+  {
+   "state": "03-sheet-mold-atelier",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-03-sheet-mold-atelier.jpg",
+   "reached": true
+  },
+  {
+   "state": "04-sheet-mold-atelier-end",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-04-sheet-mold-atelier-end.jpg",
+   "reached": true
+  },
+  {
+   "state": "05-sheet-sculpt",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-05-sheet-sculpt.jpg",
+   "reached": true
+  },
+  {
+   "state": "06-bench-inclusions",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-06-bench-inclusions.jpg",
+   "reached": true
+  },
+  {
+   "state": "07-sheet-supply-cabinet",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-07-sheet-supply-cabinet.jpg",
+   "reached": true
+  },
+  {
+   "state": "08-sheet-material-index",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-08-sheet-material-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "09-sheet-layer-register",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-09-sheet-layer-register.jpg",
+   "reached": true
+  },
+  {
+   "state": "10-bench-poured",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-10-bench-poured.jpg",
+   "reached": true
+  },
+  {
+   "state": "11-cured-ready",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-11-cured-ready.jpg",
+   "reached": true
+  },
+  {
+   "state": "13-demolded",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-13-demolded.jpg",
+   "reached": true
+  },
+  {
+   "state": "14-finishing",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-14-finishing.jpg",
+   "reached": true
+  },
+  {
+   "state": "15-finishing-hardware",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-15-finishing-hardware.jpg",
+   "reached": true
+  },
+  {
+   "state": "16-finished",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-16-finished.jpg",
+   "reached": true
+  },
+  {
+   "state": "17-vault-sparse",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-17-vault-sparse.jpg",
+   "reached": true
+  },
+  {
+   "state": "18-vault-scrolled",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-18-vault-scrolled.jpg",
+   "reached": true
+  },
+  {
+   "state": "19-vault-manage",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-19-vault-manage.jpg",
+   "reached": true
+  },
+  {
+   "state": "20-vault-index",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-20-vault-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "21-vault-approach",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-21-vault-approach.jpg",
+   "reached": true
+  },
+  {
+   "state": "22-vault-macro",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-22-vault-macro.jpg",
+   "reached": true
+  },
+  {
+   "state": "23-vault-arrange",
+   "size": "mobile",
+   "viewport": [
+    390,
+    664
+   ],
+   "file": "after/mobile-23-vault-arrange.jpg",
+   "reached": true
+  },
+  {
+   "state": "01-bench-resin",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-01-bench-resin.jpg",
+   "reached": true
+  },
+  {
+   "state": "02-sheet-recipe-cure",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-02-sheet-recipe-cure.jpg",
+   "reached": true
+  },
+  {
+   "state": "03-sheet-mold-atelier",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-03-sheet-mold-atelier.jpg",
+   "reached": true
+  },
+  {
+   "state": "04-sheet-mold-atelier-end",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-04-sheet-mold-atelier-end.jpg",
+   "reached": true
+  },
+  {
+   "state": "05-sheet-sculpt",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-05-sheet-sculpt.jpg",
+   "reached": true
+  },
+  {
+   "state": "06-bench-inclusions",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-06-bench-inclusions.jpg",
+   "reached": true
+  },
+  {
+   "state": "07-sheet-supply-cabinet",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-07-sheet-supply-cabinet.jpg",
+   "reached": true
+  },
+  {
+   "state": "08-sheet-material-index",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-08-sheet-material-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "09-sheet-layer-register",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-09-sheet-layer-register.jpg",
+   "reached": true
+  },
+  {
+   "state": "10-bench-poured",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-10-bench-poured.jpg",
+   "reached": true
+  },
+  {
+   "state": "11-cured-ready",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-11-cured-ready.jpg",
+   "reached": true
+  },
+  {
+   "state": "13-demolded",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-13-demolded.jpg",
+   "reached": true
+  },
+  {
+   "state": "14-finishing",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-14-finishing.jpg",
+   "reached": true
+  },
+  {
+   "state": "15-finishing-hardware",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-15-finishing-hardware.jpg",
+   "reached": true
+  },
+  {
+   "state": "16-finished",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-16-finished.jpg",
+   "reached": true
+  },
+  {
+   "state": "17-vault-sparse",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-17-vault-sparse.jpg",
+   "reached": true
+  },
+  {
+   "state": "18-vault-scrolled",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-18-vault-scrolled.jpg",
+   "reached": true
+  },
+  {
+   "state": "19-vault-manage",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-19-vault-manage.jpg",
+   "reached": true
+  },
+  {
+   "state": "20-vault-index",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-20-vault-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "21-vault-approach",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-21-vault-approach.jpg",
+   "reached": true
+  },
+  {
+   "state": "22-vault-macro",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-22-vault-macro.jpg",
+   "reached": true
+  },
+  {
+   "state": "23-vault-arrange",
+   "size": "tablet",
+   "viewport": [
+    820,
+    1180
+   ],
+   "file": "after/tablet-23-vault-arrange.jpg",
+   "reached": true
+  },
+  {
+   "state": "01-bench-resin",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-01-bench-resin.jpg",
+   "reached": true
+  },
+  {
+   "state": "02-sheet-recipe-cure",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-02-sheet-recipe-cure.jpg",
+   "reached": true
+  },
+  {
+   "state": "03-sheet-mold-atelier",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-03-sheet-mold-atelier.jpg",
+   "reached": true
+  },
+  {
+   "state": "04-sheet-mold-atelier-end",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-04-sheet-mold-atelier-end.jpg",
+   "reached": true
+  },
+  {
+   "state": "05-sheet-sculpt",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-05-sheet-sculpt.jpg",
+   "reached": true
+  },
+  {
+   "state": "06-bench-inclusions",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-06-bench-inclusions.jpg",
+   "reached": true
+  },
+  {
+   "state": "07-sheet-supply-cabinet",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-07-sheet-supply-cabinet.jpg",
+   "reached": true
+  },
+  {
+   "state": "08-sheet-material-index",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-08-sheet-material-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "09-sheet-layer-register",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-09-sheet-layer-register.jpg",
+   "reached": true
+  },
+  {
+   "state": "10-bench-poured",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-10-bench-poured.jpg",
+   "reached": true
+  },
+  {
+   "state": "11-cured-ready",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-11-cured-ready.jpg",
+   "reached": true
+  },
+  {
+   "state": "13-demolded",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-13-demolded.jpg",
+   "reached": true
+  },
+  {
+   "state": "14-finishing",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-14-finishing.jpg",
+   "reached": true
+  },
+  {
+   "state": "15-finishing-hardware",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-15-finishing-hardware.jpg",
+   "reached": true
+  },
+  {
+   "state": "16-finished",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-16-finished.jpg",
+   "reached": true
+  },
+  {
+   "state": "17-vault-sparse",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-17-vault-sparse.jpg",
+   "reached": true
+  },
+  {
+   "state": "18-vault-scrolled",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-18-vault-scrolled.jpg",
+   "reached": true
+  },
+  {
+   "state": "19-vault-manage",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-19-vault-manage.jpg",
+   "reached": true
+  },
+  {
+   "state": "20-vault-index",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-20-vault-index.jpg",
+   "reached": true
+  },
+  {
+   "state": "21-vault-approach",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-21-vault-approach.jpg",
+   "reached": true
+  },
+  {
+   "state": "22-vault-macro",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-22-vault-macro.jpg",
+   "reached": true
+  },
+  {
+   "state": "23-vault-arrange",
+   "size": "desktop",
+   "viewport": [
+    1440,
+    900
+   ],
+   "file": "after/desktop-23-vault-arrange.jpg",
+   "reached": true
+  }
+ ],
+ "before": {
+  "commit": "0ab0b23",
+  "sizes": [
+   "mobile"
+  ],
+  "dir": "before/"
+ }
+}
