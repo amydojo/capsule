@@ -1,3 +1,4 @@
+import {lightingCachePrefix} from "./research/lighting-026.mjs";
 import {blank as blankFinish,validFinish,variant as finishVariant,TOOLS as finishTools} from "./research/finishing.mjs";
 import {names,palettes,formula,seedMix,modes} from "./research/alchemy.mjs";
 import {freezeRecord,completeRelease} from "./research/release.mjs";
@@ -847,7 +848,7 @@ function engine(){
     return studyPacks.get(path)
   }
   let liveOwner=null,makePath;
-  function portraitKey(opt,k){const optics=new URLSearchParams(location.search).get("optics")==="legacy"?"":"photon-024-v1:";return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+  function portraitKey(opt,k){const optics=lightingCachePrefix(location.search);return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
   }
   const hot=new Map(),encoding=new Map();
   function rememberPortrait(key,blob){
