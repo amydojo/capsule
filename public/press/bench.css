@@ -838,3 +838,63 @@ body[data-layout=rail] #stage:has(#rack:not([hidden])) #lift{right:65px}
   #kept{padding:4px 0}
   #finishRack i{height:18px}
 }
+
+
+/* 025 — INSTRUMENT: one quiet physical control language; no decorative shadows. */
+body[data-layout=rail] main{--control:#eee8dd;--control-line:#bfb5a7;--control-active:#983931}
+body[data-layout=rail] main>header #archive{border:1px solid var(--control-line);border-radius:7px;padding:0 12px;min-height:44px;color:var(--ink);font-weight:550}
+body[data-layout=rail] #stage :is(#home,#recenter,#lift){border:1px solid #82766a80;background:#f4f0e7e8;color:#514a42;box-shadow:none;border-radius:6px}
+body[data-layout=rail] #stage #home{left:8px;border-radius:7px 0 0 7px}
+body[data-layout=rail] #stage #recenter{left:55px;border-left:0;border-radius:0 7px 7px 0}
+body[data-layout=rail] #stage #lift{min-height:44px;padding:0 10px}
+body[data-layout=rail] :is(#rack,#finishRack){background:#eae3d8;border-left:1px solid #b8ada0;border-radius:0 12px 12px 0;padding:3px;gap:1px}
+body[data-layout=rail] :is(#rack,#finishRack) button{width:100%;min-width:44px;border:1px solid transparent;border-radius:6px;gap:2px;color:#50473f}
+body[data-layout=rail] :is(#rack,#finishRack) .instrument-name{opacity:1;font-size:9px;line-height:1.12}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true]{background:#f7f0e6;border:1px solid var(--control-active);color:var(--control-active)}
+body[data-layout=rail] :is(#rack,#finishRack) button[aria-pressed=true]:after{display:none}
+body[data-layout=rail] #bench .title{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.25fr) 44px 48px;gap:4px;align-items:center}
+body[data-layout=rail] #bench .title>:is(#mixing,#atelier,#stir,#tune){border:1px solid var(--control-line);background:var(--control);border-radius:6px;min-height:44px;width:100%;margin:0;text-align:center;padding:3px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink)}
+body[data-layout=rail] #bench .title #mixing{font-size:15px;font-weight:550;letter-spacing:-.025em}
+body[data-layout=rail] #bench .title #mixing[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+body[data-layout=rail] #bench .title #atelier:after,body[data-layout=rail] #bench .title #tune:after{content:"  ▾";font-size:10px;color:var(--red)}
+body[data-layout=rail] #bench .title #stir{font-size:22px;line-height:1}
+body[data-layout=rail] #pigments{background:#eee8dd;border:1px solid var(--control-line);border-radius:7px;margin:2px 0 4px;padding:0 3px}
+body[data-layout=rail] #tray{border:1px solid var(--control-line);border-radius:7px;box-shadow:none;padding:2px}
+body[data-layout=rail] #tray button+button{border-left:1px solid #bfb5a744}
+body[data-layout=rail] #tray button[aria-pressed=true]{background:#f7f0e6;color:var(--red)}
+body[data-layout=rail] #bench .foot{gap:8px}
+body[data-layout=rail] #bench .foot :is(#empty,label){border:1px solid var(--control-line);border-radius:6px;padding:4px 8px;min-height:44px;background:var(--control)}
+body[data-layout=rail] #pour svg{box-shadow:none}
+body[data-layout=rail] #kept :is(#objectActions,#exports,.finish-actions){gap:5px;padding:5px 0;border-top:1px solid var(--control-line)}
+body[data-layout=rail] #kept :is(#objectActions,#exports,.finish-actions) button,body[data-layout=rail] #fresh{border:1px solid var(--control-line);border-radius:6px;padding:0 8px;text-align:center!important;min-height:44px;color:var(--ink)}
+body[data-layout=rail] #kept #finishSave{background:var(--red);color:var(--cream)!important}
+body[data-layout=rail] #kept #remove{color:var(--red)}
+body[data-layout=rail] #sheet{border:1px solid #c2b7a8;max-height:min(76dvh,740px);border-radius:12px 12px 0 0;padding:8px 16px max(16px,env(safe-area-inset-bottom));}
+body[data-layout=rail] #sheet>.line{position:sticky;top:0;z-index:4;background:var(--cream);border-bottom:1px solid var(--hair);gap:10px}
+body[data-layout=rail] #sheet #caption{font-size:13px;color:var(--ink);letter-spacing:.05em}
+body[data-layout=rail] #sheet #done{border:1px solid var(--hair);border-radius:6px;padding:0 14px;min-height:44px}
+body[data-layout=rail] #sheet #fields button:not(.row):not(.supply-tile){border:1px solid var(--hair);border-radius:6px;padding-inline:8px}
+body[data-layout=rail] #sheet #fields input,body[data-layout=rail] #sheet #fields select{border:1px solid var(--hair);border-radius:5px;min-height:44px}
+body #exhibition :is(.dock,.focusbar) .curation-row{gap:5px;flex-wrap:wrap}
+body #exhibition :is(.dock,.focusbar) .curation-row button,body #exhibition .museum-header button{border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:6px;min-height:44px;min-width:44px;padding:0 10px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--paper) 92%,transparent)}
+body #exhibition :is(.dock,.focusbar) .curation-row button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
+body #exhibition :is(.dock,.focusbar) .curation-row .command-primary{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+body #exhibition .dock .collection-command{font:500 14px system-ui;flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body #exhibition .dock .collection-command:after{content:" ▾";color:var(--accent)}
+body #exhibition .dock .collection-command[aria-expanded=true]:after{content:" ▴"}
+body #exhibition .instrument-index{margin-top:8px;border:1px solid color-mix(in srgb,var(--ink) 24%,transparent);border-radius:8px;background:var(--paper);padding:0 12px;max-height:44dvh;overscroll-behavior:contain}
+body #exhibition .command-section{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+body #exhibition .command-section:last-child{border:0}
+body #exhibition .command-label{font:600 10px system-ui;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:4px 0}
+body #exhibition .command-section button{padding:0 8px;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+body #exhibition .command-section button:last-child{border-bottom:0}
+body #exhibition .focusbar .encounter-instruments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:8px;background:var(--paper)}
+body #exhibition .focusbar :is(.encounter-navigation,.encounter-commit){display:grid;grid-template-columns:1fr 1fr;margin-top:6px}
+body #exhibition .focusbar .gesture-guidance{display:block;margin-top:6px}
+body #exhibition .dock .arrangement-tools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:6px 0}
+body #exhibition .dock .arrangement-tools button{padding:0;min-width:0}
+body #exhibition .dock .commit-row{display:grid;grid-template-columns:1fr 1fr}
+body #exhibition .dock .curation-row select{border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:6px;padding:0 18px 0 8px}
+@media(min-width:900px),(min-width:640px) and (orientation:landscape){body[data-layout=rail] #sheet{border-radius:12px;max-height:calc(100dvh - 24px)}}
+@media(max-width:430px){body[data-layout=rail] #bench .title{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr) 44px 45px}body #exhibition .dock .arrangement-tools{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-height:520px) and (orientation:landscape){body #exhibition .focusbar .encounter-instruments{gap:3px;padding:2px}body #exhibition .focusbar .curation-row button{padding-inline:4px}body #exhibition .flight .focusbar{overflow:auto;max-height:calc(100% - 8px)}}
