@@ -1,7 +1,7 @@
 name: CAPSULE 024 responsive qualification
 on:
   push:
-    branches: [fix/capsule-responsive-024, experiment/photon-024r-convergence, experiment/instrument-025]
+    branches: [fix/capsule-responsive-024, experiment/photon-024r-convergence, experiment/instrument-025, experiment/chiaroscuro-026]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,7 @@ jobs:
           node --input-type=module --check < public/press/material.js
           node --input-type=module --check < public/press/studio.js
           node scripts/qualify-quality-024.mjs
+          if [ -f scripts/qualify-lighting-026.mjs ]; then node scripts/qualify-lighting-026.mjs; fi
           node /tmp/capsule-qualification/verify.mjs
           CAPSULE_LEGACY=1 node /tmp/capsule-qualification/verify.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
