@@ -1137,16 +1137,22 @@ function engine(){
       if(!editing){
         const title=vbutton(exhibitions.active+"   ·   "+String(nodes.length).padStart(2,"0"),()=>{
           const old=dock.querySelector(".index");if(old){old.remove();return}
-          const list=V("div","index",null,dock);
-          for(const n of nodes)vbutton(labelOf(n),()=>{list.remove();n.b.scrollIntoView({block:"center"});lift(n)},list);
-          for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),list);
-          for(const name of Object.keys(exhibitions.layouts))if(name!==exhibitions.active)vbutton(name,()=>chooseExhibition(name),list);
-          vbutton("New exhibition",newExhibition,list);
-          vbutton(cabinetDark?"Atelier light":"Conservation light",()=>{if(updateExhibition({dark:!cabinetDark}))catalogue({restore:true})},list);
-          vbutton("Export collection",exportCollection,list);
-          if(!vaultStudy)vbutton("Import collection",()=>archiveFile.click(),list);
-        },row);title.style.cssText="font:20px Georgia;letter-spacing:-.04em;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-        if(entries.length)vbutton("Arrange",()=>{editing=true;selected=nodes[0]?.k||entries[0].k;render()},row);
+          const list=V("div","index instrument-index",null,dock);
+          list.setAttribute("aria-label","Collection menu");
+          const section=(title)=>{const g=V("section","command-section",null,list);V("h3","command-label",title,g);return g};
+          const objects=section("Objects");
+          for(const n of nodes)vbutton(labelOf(n),()=>{list.remove();n.b.scrollIntoView({block:"center"});lift(n)},objects);
+          if(activeCasts.length){const chamber=section("In the chamber");for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),chamber)}
+          const rooms=section("Exhibitions");
+          for(const name of Object.keys(exhibitions.layouts))if(name!==exhibitions.active)vbutton(name,()=>chooseExhibition(name),rooms);
+          vbutton("New exhibition",newExhibition,rooms);
+          const presentation=section("Presentation");
+          vbutton(cabinetDark?"Atelier light":"Conservation light",()=>{if(updateExhibition({dark:!cabinetDark}))catalogue({restore:true})},presentation);
+          const records=section("Preservation");
+          vbutton("Export collection",exportCollection,records);
+          if(!vaultStudy)vbutton("Import collection",()=>archiveFile.click(),records);
+        },row);title.classList.add("collection-command");title.setAttribute("aria-label","Collection menu: "+exhibitions.active);title.setAttribute("aria-expanded","false");title.addEventListener("click",()=>title.setAttribute("aria-expanded",String(!!dock.querySelector(".index"))));
+        if(entries.length)vbutton("Arrange",()=>{editing=true;selected=nodes[0]?.k||entries[0].k;render()},row).classList.add("command-primary");
         return;
       }
       const n=nodes.find(n=>n.k===selected)||nodes[0];
@@ -1156,12 +1162,12 @@ function engine(){
       pick.onchange=()=>{select(nodes.find(o=>o.k===pick.value));nodes.find(o=>o.k===selected).b.scrollIntoView({block:"center"})};
       vbutton(n.b.hidden?"Include":"Exclude",()=>{remember();draft.members=nodes.filter(o=>o===n?o.b.hidden:!o.b.hidden).map(o=>o.k);render()},row);
       vbutton("Undo",()=>{if(history.length){draft=history.pop();render()}},row);
-      const adjust=line();
+      const adjust=line();adjust.classList.add("arrangement-tools");adjust.setAttribute("aria-label","Position and scale");
       for(const [t,key,d,name] of [["←","x",-3,"Left"],["→","x",3,"Right"],["↑","y",-3,"Up"],["↓","y",3,"Down"],["−","w",-5,"Smaller"],["+","w",5,"Larger"],["↻","r",15,"Rotate"]]){
         vbutton(t,()=>{remember();apply(n,{...n.pos,[key]:n.pos[key]+d})},adjust).setAttribute("aria-label",name);
       }
-      const actions=line();vbutton("Cancel",()=>catalogue({restore:true}),actions);
-      vbutton("Done",()=>{if(draft.members?.length===0){vaultNotice("Include at least one object");return}for(const o of nodes)draft.positions[o.k]=o.pos;if(updateExhibition(draft))catalogue({restore:true})},actions);
+      const actions=line();actions.classList.add("commit-row");vbutton("Cancel",()=>catalogue({restore:true}),actions);
+      vbutton("Done",()=>{if(draft.members?.length===0){vaultNotice("Include at least one object");return}for(const o of nodes)draft.positions[o.k]=o.pos;if(updateExhibition(draft))catalogue({restore:true})},actions).classList.add("command-primary");
     }
     function select(n){selected=n.k;nodes.forEach(o=>o.b.classList.toggle("selected",o===n));controls()}
     function remember(){history.push(clone(draft));if(history.length>60)history.shift()}
@@ -1344,18 +1350,24 @@ function engine(){
         footer.replaceChildren();footer.style.background=macro?"var(--paper)":"none";V("span","vault-kicker",String(index+1).padStart(2,"0")+"   /   "+String(nodes.length).padStart(2,"0"),footer);
         V("h2","",labelOf(current),footer);
         if(current.m.note)V("p","",current.m.note,footer);
-        const actions=V("div","curation-row",null,footer);
-        if(!live&&index)vbutton("‹",()=>step(-1),actions).setAttribute("aria-label","Previous");
-        vbutton(live?"Browse":"Rotate",()=>{if(live){resetLive();caption()}else examine(false)},actions);
+        const actions=V("div","curation-row encounter-instruments",null,footer);
+        actions.setAttribute("aria-label",live?"Examination instruments":"Object actions");
         if(live){
-          const control=vbutton(lighting?"Rotate":"Light",()=>{lighting=!lighting;caption()},actions);
-          control.setAttribute("aria-label",lighting?"Rotate object":"Move light");
-          V("small","vault-kicker",lighting?"Drag to move light":"Drag to rotate",footer)
+          const rotate=vbutton("Rotate",()=>{lighting=false;caption()},actions);rotate.setAttribute("aria-pressed",String(!lighting));rotate.setAttribute("aria-label","Rotate object");
+          const light=vbutton("Light",()=>{lighting=true;caption()},actions);light.setAttribute("aria-pressed",String(lighting));light.setAttribute("aria-label","Move light");
+          const magnify=vbutton("Macro",()=>examine(!macro),actions);magnify.setAttribute("aria-pressed",String(macro));
+          V("small","vault-kicker gesture-guidance",lighting?"Drag to move light":"Drag to rotate",footer);
+          const commit=V("div","curation-row encounter-commit",null,footer);
+          vbutton("Browse",()=>{resetLive();caption()},commit);
+          shutter=vbutton("Capture",capture,commit);shutter.classList.add("command-primary");shutter.disabled=!exposure;
+        }else{
+          vbutton("Rotate",()=>examine(false),actions);
+          vbutton("Macro",()=>examine(true),actions);
+          vbutton("Folio",()=>{leave(true);folio(current.c)},actions);
+          const navigation=V("div","curation-row encounter-navigation",null,footer);
+          const prev=vbutton("‹ Previous",()=>step(-1),navigation);prev.setAttribute("aria-label","Previous");prev.disabled=!index;
+          const next=vbutton("Next ›",()=>step(1),navigation);next.setAttribute("aria-label","Next");next.disabled=index>=nodes.length-1;
         }
-        vbutton(macro?"Whole":"Macro",()=>examine(!macro),actions);
-        if(live){shutter=vbutton("Capture",capture,actions);shutter.disabled=!exposure}
-        else vbutton("Folio",()=>{leave(true);folio(current.c)},actions);
-        if(!live&&index<nodes.length-1)vbutton("›",()=>step(1),actions).setAttribute("aria-label","Next")
       }
       function step(d){
         if(d)current.b.classList.remove("lifted");index=E.clamp(index+d,0,nodes.length-1);current=nodes[index];current.b.classList.add("lifted");positionAll();caption()
@@ -1586,7 +1598,7 @@ function engine(){
     }catch(e){vaultNotice("Import rejected: "+e.message)}
     finally{archiveFile.value=""}
   };
-  const objectActions=document.createElement("div");
+  const objectActions=document.createElement("div");objectActions.setAttribute("role","group");objectActions.setAttribute("aria-label","Specimen actions");
   objectActions.id="objectActions";
   $("finishStart").before(objectActions);objectActions.append($("finishStart"));
   const folioButton=document.createElement("button");folioButton.id="vaultFolio";folioButton.textContent="Folio";folioButton.hidden=true;
