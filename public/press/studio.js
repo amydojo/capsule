@@ -959,7 +959,7 @@ function engine(){
       }
       if(!ready){plate.textContent="Source image not ready";return}
       const thumb=document.createElement("canvas");thumb.width=oc.width;thumb.height=Math.round(oc.width*oc.height/oc.width);
-      thumb.getContext("2d").drawImage(oc,0,0,thumb.width,thumb.height);matte(thumb);
+      thumb.getContext("2d",{willReadFrequently:true}).drawImage(oc,0,0,thumb.width,thumb.height);matte(thumb);
       const blob=await encodePortrait(cacheKey,thumb);
       if(!blob)throw Error("Portrait encoding failed");
       if(epoch!==catalogueEpoch||!vaultIsOpen())return;
@@ -1124,7 +1124,7 @@ function engine(){
         let data=masks.get(img);
         if(!data){
           const cv=document.createElement("canvas");cv.width=cv.height=128;
-          const ctx=cv.getContext("2d");ctx.drawImage(img,0,0,128,128);
+          const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,128,128);
           data=ctx.getImageData(0,0,128,128).data;masks.set(img,data)
         }
         const rect=n.photo.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2;
@@ -1369,7 +1369,7 @@ function engine(){
         plates.get(current)?.querySelector("canvas")?.remove();
         const im=plates.get(current)?.querySelector("img");if(im){im.hidden=false;im.style.transform=""}
       }
-      let exposure=null,shutter;
+      let exposure=null,shutter,requested=0;
       function arm(value){
         exposure=value;
         if(shutter)shutter.disabled=!value
@@ -1413,8 +1413,11 @@ function engine(){
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return
         }
         const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
-        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);if(!macro)matte(canvas);else canvas.style.maskImage="radial-gradient(ellipse closest-side,#000 82%,transparent 100%)";if(!macro)canvas.style.maskImage="";const original=plate.querySelector("img");original.hidden=true;
-        if(drag)inspector.feedback(performance.now()-began);
+        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}const st=globalThis.__capsuleRenderStats,t0=performance.now();canvas.getContext("2d",{willReadFrequently:true}).clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);const t1=performance.now();/* 036: drag and refining frames are provisional (never armed for capture): skip the synchronous readback and CPU matte; a soft mask hides the near-ground exposure edge. Settled frames are matted exactly as before. */const provisional=(!!drag||!!quality?.refining)&&!macro;if(!macro&&!provisional)matte(canvas);if(st){st.copyMs=(st.copyMs||0)+t1-t0;st.matteMs=(st.matteMs||0)+performance.now()-t1;st.mattes=(st.mattes||0)+(macro||provisional?0:1);st.provisional=(st.provisional||0)+(provisional?1:0)}canvas.style.maskImage=macro||provisional?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";const original=plate.querySelector("img");original.hidden=true;
+        // 036: adaptive quality sees input-to-frame latency (queueing behind a busy GPU or compositor
+        // included), not only CPU submit time, which is ~constant across devices.
+        if(drag)inspector.feedback(Math.max(performance.now()-began,requested?performance.now()-requested:0));
+        requested=0;
         if(quality?.refining){arm(null);frame=requestAnimationFrame(draw)}
         else if(!drag)arm({canvas,rotation,macro});
       }
@@ -1481,7 +1484,7 @@ function engine(){
         if(e.pointerId!==drag?.id)return;
         const dx=e.clientX-drag.x;
         drag.v=(e.clientX-drag.last)/Math.max(1,e.timeStamp-drag.t);drag.last=e.clientX;drag.t=e.timeStamp;
-        if(live){arm(null);rotation=lighting?{...rotation,light:drag.light+dx*.64-(e.clientY-drag.y)*.24}:{...rotation,yaw:drag.yaw+dx*.011,pitch:drag.pitch+(e.clientY-drag.y)*.011};cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+        if(live){arm(null);rotation=lighting?{...rotation,light:drag.light+dx*.64-(e.clientY-drag.y)*.24}:{...rotation,yaw:drag.yaw+dx*.011,pitch:drag.pitch+(e.clientY-drag.y)*.011};requested||=e.timeStamp||performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
         else positionAll(dx*(dx>0&&!index||dx<0&&index===nodes.length-1?.21:1))
       };
       focus.onpointerup=focus.onpointercancel=focus.onlostpointercapture=e=>{

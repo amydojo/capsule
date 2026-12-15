@@ -366,6 +366,8 @@ function resin() {
   };
   return mat;
 }
+// Qualification counters (cheap integer/time accumulators; read by scripts/profile-036.py).
+export const renderStats=globalThis.__capsuleRenderStats??={updates:0,updateMs:0,canvasResizes:0,filmResizes:0,filmPasses:0};
 export function createStudio(canvas, queue, E) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -961,7 +963,8 @@ export function createStudio(canvas, queue, E) {
     try {
       for (let i = 0; i < 3; i++) {
         const film = films[i];
-        if(film.width!==width)film.setSize(width, (width * 540) / 520);
+        if(film.width!==width){film.setSize(width, (width * 540) / 520);renderStats.filmResizes++}
+        renderStats.filmPasses++;
         renderer.setRenderTarget(film);
         camera.layers.set(i + 1);
         renderer.render(scene, camera);
@@ -1003,8 +1006,9 @@ export function createStudio(canvas, queue, E) {
     const q=quality.choose({moving:!!fast,target,complex,fixed:portrait||(canvas.dataset.photo==="yes"?1040:0)});
     const width=q.width;lastInteractive=q.moving&&!q.fixed?q:null;
     if(!q.fixed)canvas.dataset.renderQuality=String(width);
-    if (canvas.width !== width)
-      renderer.setSize(width, (width * 540) / 520, false);
+    if (canvas.width !== width){
+      renderer.setSize(width, (width * 540) / 520, false);renderStats.canvasResizes++;const w=(renderStats.widths??=[]);w.push(width);if(w.length>64)w.shift()}
+    renderStats.updates++;
     if(JSON.stringify([c.mold,c.customShape??null])!==shapeKey)setMold(c.mold,c.customShape);
     thicknessScale=Object.hasOwn(MoldAtelier.profiles,c.profile)?MoldAtelier.profiles[c.profile]:1;
     body.scale.z=thicknessScale;
@@ -1291,7 +1295,7 @@ export function createStudio(canvas, queue, E) {
       return !!(im && (im.naturalWidth||im.width) && im.complete!==false);
     });
   }
-  return { update, feedback, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
+  return { update:(...a)=>{const t=performance.now();try{return update(...a)}finally{renderStats.updateMs+=performance.now()-t}}, feedback, pointer,inside,peelPointer,finishPointer,portraitReady,peelPoints:()=>points.map(p=>p.slice()) };
 }
 
 // Project the original mold at both shoulders. Shadows and transmitted
