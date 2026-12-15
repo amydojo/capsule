@@ -2,9 +2,10 @@ import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {existsSync} from "node:fs";
-const out="/tmp/capsule-024";await mkdir(out,{recursive:true});
+const legacy=process.env.CAPSULE_LEGACY==="1";
+const out="/tmp/capsule-024/"+(legacy?"legacy":"photon");await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:existsSync("/usr/bin/google-chrome")?"/usr/bin/google-chrome":undefined,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--no-sandbox"]});
-const url="http://127.0.0.1:4173/press/";
+const url="http://127.0.0.1:4173/press/"+(legacy?"?optics=legacy":"");
 const errors=[];
 for(const [name,w,h,touch] of [["desktop",1440,900,false],["landscape",844,390,true],["portrait",390,844,true]]){
  const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:1,hasTouch:touch,isMobile:touch});
@@ -25,7 +26,7 @@ for(const [name,w,h,touch] of [["desktop",1440,900,false],["landscape",844,390,t
  await p.locator("#archive").click();await p.locator(".relic img").waitFor({timeout:90000});
  await p.screenshot({path:out+"/"+name+"-personal-vault.png"});
  const data=await p.evaluate(()=>localStorage.getItem("capsule.press.resin.v1"));
- await p.goto(url+"?vaultStudy=collection");await p.waitForFunction(()=>document.querySelectorAll(".relic img").length===5,{},{timeout:90000});
+ await p.goto(url+(legacy?"&":"?")+"vaultStudy=collection");await p.waitForFunction(()=>document.querySelectorAll(".relic img").length===5,{},{timeout:90000});
  await p.screenshot({path:out+"/"+name+"-collection.png"});
  await p.locator(".relic").first().focus();await p.keyboard.press("Enter");
  await p.locator(".flight").waitFor();await p.waitForTimeout(650);
