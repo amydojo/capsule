@@ -35,7 +35,23 @@ Local Chromium 133 on Linux with Playwright, SwiftShader WebGL and separate runs
 | Performance | After forced garbage collection, three visits with two prepared historical casts used 7,200,908 / 7,243,348 / 7,278,000 JS heap bytes. A new original and variant used 7,732,660 / 7,753,820 / 8,249,664. Short samples do not establish stability or measure GPU memory. Twelve magnification actions timed across two animation frames each ranged from 28 to 4,621 ms on shared software rendering. This fails a smooth interaction target. |
 | Visual inspection | Compared local workbench, chamber, release, encounter, exhibition and desktop renders to the approved boards. Fixed header collision and first carrier clipping. Remaining differences are listed below. |
 
-The browser cases were executed as separate scripts during development. scripts/qualify-convergence-035.py consolidates them for replay. Run npm run press:vendor after dependency installation, then run the script with Python Playwright and Chromium. The consolidated script was syntax checked. The full suite was not repeated as one run after the last incremental edits.
+The browser cases were executed as separate scripts during development. scripts/qualify-convergence-035.py consolidates them for replay. Run npm run press:vendor after dependency installation, then run the script with Python Playwright and Chromium. The consolidated run on 947054f passed controls, recovery, lifecycle and release. The final three post-GC JS heap readings were 8,294,880 / 7,860,008 / 8,355,648 bytes. The downloaded file was P-MXO7KWJK-B6VE-detail.png. One earlier immediate assertion after a range gesture raced the UI. The consolidated test waits for the release control before checking the stored count and disabled state.
+
+[Protected interactive preview](https://capsule-mvnzkvvh1-amy-dos-projects.vercel.app/press/) · [Replay checks](scripts/qualify-convergence-035.py)
+
+The protected deployment returned a Vercel sign-in redirect anonymously. Authenticated retrieval returned HTTP 200 for the entry page, studio.js and living.css. Browser interactions ran against local source.
+
+### Chromium captures
+
+| Make | Chamber | Original |
+| --- | --- | --- |
+| ![Bench](docs/convergence-035/bench.png) | ![Chamber](docs/convergence-035/cure.png) | ![Original](docs/convergence-035/original.png) |
+
+| Keep | Approach |
+| --- | --- |
+| ![Two preserved objects](docs/convergence-035/room.png) | ![Approach](docs/convergence-035/enc.png) |
+
+![Desktop](docs/convergence-035/desktop.png)
 
 ## Open release gates
 
