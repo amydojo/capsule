@@ -32,3 +32,44 @@ body #exhibition .composition.architected .girder,body #exhibition .composition.
 body #exhibition .composition.away .arch{opacity:.12}
 body #exhibition .composition.away .arch-far{opacity:.35;scale:1.06}
 @media(prefers-reduced-motion:reduce){body #exhibition .composition .arch{transition:none}body #exhibition .composition.away .arch-far{scale:none}}
+/* ── 036 M3 · CONVERGENCE 034 component canon ─────────────────────────────────────── */
+/* Vault header: mono kicker left, text action right, hairline (atlas V01–V09). */
+body #exhibition .museum-header{border-bottom:1px solid var(--carbon)!important;margin:0 21px;padding-inline:0!important}
+body #exhibition .museum-header span{order:1;font:500 9px/1.35 var(--f-mono);letter-spacing:.02em;text-transform:uppercase;white-space:pre}
+body #exhibition .museum-header span::after{content:" / VAULT\A EXHIBITION 01"}
+body #exhibition .museum-header button{order:2;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:0 2px!important;min-height:44px;font:13px var(--f-text)!important;color:var(--carbon)}
+/* "Objects. 09": display title with the count in publication blue. */
+body #exhibition .objects035{display:flex;justify-content:space-between;align-items:baseline;white-space:normal}
+body #exhibition .objects035 .count036{font:inherit;color:var(--blue)}
+/* Register: publication-blue grid, display numerals. */
+body #exhibition .register button:focus-visible,body #exhibition .register button:hover{background:var(--sulfur);color:var(--carbon)}
+/* Chamber: blue display reading, one stable line (text includes the remaining time; atlas M03). */
+body.living[data-activity=cure] #desk #receipt{font:500 26px/1.1 var(--f-display)!important;letter-spacing:-.02em;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+/* Released: blue "examine" primary, ink "finish" secondary (atlas M05). */
+body.living #desk #kept #finishStart{background:var(--carbon)!important;color:var(--ivory)!important;font:600 14px var(--f-text);border-radius:0}
+body.living #desk #kept #release{font:600 14px var(--f-text)}
+/* Commitments in condensed caps: seal, keep variant (atlas M02, M06). */
+body.living #kept #finishSave,body #seal #commit{font:800 22px/1 var(--f-cond)!important;text-transform:uppercase;letter-spacing:.01em;min-height:52px}
+/* Tool sheets: display headings, mono kickers, rectangular controls (atlas A01–A08). */
+body.living #sheet :is(h2,h3,legend){font-family:var(--f-display);font-weight:500;letter-spacing:-.02em}
+body.living #sheet :is(small,label>span,.kicker){font-family:var(--f-mono)}
+body.living #sheet button,body #exhibition .dock button,body #exhibition .focusbar button{border-radius:0}
+body.living #sheet button[aria-pressed=true]{background:var(--blue);color:#fff}
+/* Encounter / folio titles (atlas V03–V05): display, two-tone. */
+body #exhibition .focusbar h2,body #exhibition .encounter-stage~* h2{letter-spacing:-.03em}
+body #exhibition .vault-kicker{font-family:var(--f-mono)!important}
+/* Encounter instruments as text (atlas V03 "Rotate · Light · Macro"), blue active; Capture is the blue bar. */
+body #exhibition .focusbar :is(.encounter-instruments,.encounter-navigation) button{background:none!important;border:0!important;box-shadow:none!important;font:13px var(--f-text)!important;color:var(--carbon);min-height:44px;border-bottom:2px solid transparent!important}
+body #exhibition .focusbar :is(.encounter-instruments,.encounter-navigation){gap:0;border-top:1px solid color-mix(in srgb,var(--carbon) 30%,transparent);background:none!important}
+body #exhibition .focusbar .encounter-instruments button[aria-pressed=true]{color:var(--blue)!important;border-bottom-color:var(--blue)!important}
+body #exhibition .focusbar .command-primary{background:var(--blue)!important;color:#fff!important;border-radius:0!important;font:500 16px var(--f-display)!important;text-align:left;padding-inline:14px!important}
+/* Object actions (atlas M05): Finish is the ink command; the rest are text instruments on hairlines. */
+body #objectActions button:not(#finishStart),body.living #desk #fresh{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;font:13px var(--f-text)!important;color:var(--carbon)}
+body.living #desk #fresh{color:var(--blue)!important;font:500 10px var(--f-mono)!important;text-transform:uppercase;letter-spacing:.04em}
+body.living #desk #exports button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;font:13px var(--f-text)!important;color:var(--carbon);min-height:44px}
+body.living #desk #exports #remove{color:var(--signal)}
+body #exhibition .focusbar .encounter-instruments{border:0!important;border-radius:0!important;box-shadow:none!important;border-top:1px solid color-mix(in srgb,var(--carbon) 30%,transparent)!important}
+/* Finishing station (atlas M06): instrument rows with blue active, Examine as text. */
+body.living #kept :is(#finishMetals,#finishFindings) button,body.living #kept .finish-actions #finishDone{border-radius:0}
+body.living #kept :is(#finishMetals,#finishFindings) button[aria-pressed=true]{background:var(--blue);color:#fff}
+body.living #kept #finishNote{font:10px var(--f-mono);text-transform:uppercase}

@@ -743,6 +743,9 @@ function engine(){
   const returnLabel=()=>currentCast()?.released?"‹ Object":currentCast()?"‹ Chamber":"‹ Make"
   const museumBack=document.createElement("button");museumBack.type="button";museumBack.textContent=returnLabel();museumBack.onclick=()=>{if(exhibition.dataset.vault==="Folio"||exhibition.dataset.vault==="Encounter")returnCollection();else if(vaultStudy)location.assign(location.pathname);else {closeExhibition();sync();$("archive").focus({preventScroll:true})}};
   const museumWord=document.createElement("span");museumWord.textContent="CAPSULE";museumHeader.append(museumBack,museumWord);
+  // 036: the canon places the Vault return action top-right, where the workbench's Keep toggle sits.
+  // The compatibility click of the tap that opened Keep must not land on it and close Keep again.
+  {const back=museumBack.onclick;museumBack.onclick=e=>{if(e?.detail&&performance.now()-(exhibition.openedAt||0)<450)return;back(e)}}
   const museumMain=document.querySelector("main");
   function vaultIsOpen(){return !exhibition.hidden}
   function closeExhibition(){
@@ -853,7 +856,7 @@ function engine(){
     if(sheet.open)sheet.close();
     exhibition.dataset.vault=name;exhibition.dataset.direction=direction;exhibition.dataset.dark=String((name==="Catalogue"||name==="Encounter")&&direction==="C"&&cabinetDark);
     museumBack.textContent=name==="Folio"||name==="Encounter"?"‹ Collection":returnLabel();
-    if(!vaultIsOpen()){exhibition.append(fields);exhibition.hidden=false;museumMain.inert=true;document.body.classList.add("exhibiting");}
+    if(!vaultIsOpen()){exhibition.append(fields);exhibition.openedAt=performance.now(),exhibition.hidden=false;museumMain.inert=true;document.body.classList.add("exhibiting");}
     fields.replaceChildren();exhibition.scrollTop=0;
     return catalogueEpoch;
   }
@@ -1242,7 +1245,7 @@ function engine(){
         vbutton("Import collection",()=>archiveFile.click(),field)
         for(const c of activeCasts)vbutton(c.title+" · "+remaining(c),()=>openObject(c),field)
       }
-      banner.textContent=(editing?"Curate.":"Objects.")+"  "+String(nodes.filter(n=>!n.b.hidden).length).padStart(2,"0")
+      banner.replaceChildren(editing?"Curate.":"Objects.",Object.assign(document.createElement("b"),{className:"count036",textContent:String(nodes.filter(n=>!n.b.hidden).length).padStart(2,"0")}))
       height();controls();architecture();
     }
     function line(){return V("div","curation-row",null,dock)}
