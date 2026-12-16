@@ -1361,7 +1361,7 @@ function engine(){
     function select(n){selected=n.k;nodes.forEach(o=>o.b.classList.toggle("selected",o===n));controls()}
     function remember(){history.push(clone(draft));if(history.length>60)history.shift()}
     function apply(n,p){
-      p=fieldClamp(p);
+      const q=fieldClamp(p);if(q.x!==p.x||q.y!==p.y||q.w!==p.w)vaultNotice(q.w!==p.w?(q.w>p.w?"Smallest size for the exhibition":"Largest size for the exhibition"):"Exhibition edge");p=q;
       draft.positions[n.k]=n.pos=p;place(n);height()
     }
     function vector(){
@@ -1430,7 +1430,7 @@ function engine(){
       const interrupted=returning?.n===first?returning.plate.motor.state:null;
       returning?.finish();
       
-      let lighting=false,index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0,F=null;
+      let lighting=false,index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0,F=null,opticalJob=0;
       focus=V("div","flight");const footer=V("div","focusbar",null,focus);
       returnScroll=exhibition.scrollTop;exhibition.style.overflow="hidden";field.classList.add("away");dock.style.visibility="hidden";field.inert=dock.inert=true;
       museumBack.textContent="‹ Collection";const oldBack=museumBack.onclick;
@@ -1540,12 +1540,13 @@ function engine(){
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return
         }
         const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
-        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}const st=globalThis.__capsuleRenderStats,t0=performance.now();canvas.getContext("2d",{willReadFrequently:true}).clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);const t1=performance.now();/* 036: drag and refining frames are provisional (never armed for capture): skip the synchronous readback and CPU matte; a soft mask hides the near-ground exposure edge. Settled frames are matted exactly as before. */const provisional=(!!drag||!!quality?.refining)&&!macro;const optical=!provisional&&opticalAlpha({...opt,env});/* 038: settled examination frames use the PHOTON 037 optical alpha (black/white exposures), the same transmission the approach portrait and Vault plate show, so a clear specimen keeps one appearance from plate to examination to file. */if(optical){const k=opticalPortrait(c,s,{...look,presentationTiming:false,moving:false});const g2=canvas.getContext("2d");g2.clearRect(0,0,canvas.width,canvas.height);g2.drawImage(k,0,0)}else if(!macro&&!provisional)matte(canvas);if(st){st.copyMs=(st.copyMs||0)+t1-t0;st.matteMs=(st.matteMs||0)+performance.now()-t1;st.mattes=(st.mattes||0)+(macro||provisional||optical?0:1);st.optical=(st.optical||0)+(optical?1:0);st.provisional=(st.provisional||0)+(provisional?1:0)}canvas.style.maskImage=macro||provisional?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";const original=plate.querySelector("img");original.hidden=true;
+        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}const st=globalThis.__capsuleRenderStats,t0=performance.now();canvas.getContext("2d",{willReadFrequently:true}).clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);const t1=performance.now();/* 036: drag and refining frames are provisional (never armed for capture): skip the synchronous readback and CPU matte; a soft mask hides the near-ground exposure edge. Settled frames are matted exactly as before. */const provisional=(!!drag||!!quality?.refining)&&!macro;clearTimeout(opticalJob);const optical=!drag&&!quality?.refining&&opticalAlpha({...opt,env});/* 038: settled examination frames use the PHOTON 037 optical alpha (black/white exposures), the same transmission the approach portrait and Vault plate show, so a clear specimen keeps one appearance from plate to examination to file. The frame is shown at once; the two extra exposures run just after, and Capture arms only when they land. Moving frames never pay for them. */if(optical){const token=rotation,mag=macro;opticalJob=setTimeout(()=>{if(!focus||!live||liveOwner!==plates||rotation!==token||macro!==mag||drag)return;const o0=performance.now(),k=opticalPortrait(c,s,{...look,presentationTiming:false,moving:false}),g2=canvas.getContext("2d");g2.clearRect(0,0,canvas.width,canvas.height);g2.drawImage(k,0,0);canvas.style.maskImage=macro?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";if(st){st.opticalMs=(st.opticalMs||0)+performance.now()-o0;st.optical=(st.optical||0)+1}arm({canvas,rotation,macro})},90)}else if(!macro&&!provisional)matte(canvas);if(st){st.copyMs=(st.copyMs||0)+t1-t0;st.matteMs=(st.matteMs||0)+performance.now()-t1;st.mattes=(st.mattes||0)+(macro||provisional||optical?0:1);st.provisional=(st.provisional||0)+(provisional?1:0)}canvas.style.maskImage=macro||provisional||optical?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";const original=plate.querySelector("img");original.hidden=true;
         // 036: adaptive quality sees input-to-frame latency (queueing behind a busy GPU or compositor
         // included), not only CPU submit time, which is ~constant across devices.
         if(drag)inspector.feedback(Math.max(performance.now()-began,requested?performance.now()-requested:0));
         requested=0;
         if(quality?.refining){arm(null);frame=requestAnimationFrame(draw)}
+        else if(optical)arm(null)
         else if(!drag)arm({canvas,rotation,macro});
       }
       function examine(detail){

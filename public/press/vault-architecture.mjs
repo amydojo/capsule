@@ -16,6 +16,13 @@ export const ARCHITECTURE_VERSION="vault-038-a";
 export const stats=globalThis.__capsuleArchitecture??={renders:0,lastMs:0,lastPixels:0};
 
 let glow=null;
+let sky=null;
+function skyTexture(){
+  if(sky)return sky;
+  const c=document.createElement("canvas");c.width=4;c.height=128;const g=c.getContext("2d");
+  const r=g.createLinearGradient(0,0,0,128);r.addColorStop(0,"#bccbd8");r.addColorStop(.55,"#d9e3ea");r.addColorStop(1,"#ece6da");
+  g.fillStyle=r;g.fillRect(0,0,4,128);sky=new T.CanvasTexture(c);sky.colorSpace=T.SRGBColorSpace;return sky;
+}
 function glowTexture(){
   if(glow)return glow;
   const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
@@ -135,7 +142,8 @@ export function renderArchitecture(spec){
     // Arched light wells (lumen) or panoramic glazing on wide compositions.
     const bay=wide?Math.max(180,w/5):Math.max(150,w*.56),bays=Math.ceil((w*1.6)/bay)+2,rowsOfBays=Math.ceil(farH/(bay*2.1))+2;
     const lumenMat=new T.MeshBasicMaterial({color:dark?0x3d3a55:LUMEN,transparent:true,opacity:dark?.5:.26,fog:false});
-    const skyMat=new T.MeshBasicMaterial({color:dark?0x1d2733:0xdbe6ef,fog:false});
+    // 038 · Glazing reads as sky seen through glass, not a flat pale plane: cooler and deeper above, warm haze at the sill.
+    const skyMat=dark?new T.MeshBasicMaterial({color:0x1d2733,fog:false}):new T.MeshBasicMaterial({map:skyTexture(),fog:false});
     const mullion=material("deck");
     for(let r=0;r<rowsOfBays;r++)for(let b=0;b<bays;b++){
       const x=-w*.3+b*bay,y=-(r*bay*2.1)-bay*.2,ww=bay*.62,hh=bay*1.7;
