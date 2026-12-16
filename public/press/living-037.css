@@ -138,3 +138,37 @@ body.living :is(#finishMetals,#finishFindings){gap:0!important;border:1px solid 
 body.living :is(#finishMetals,#finishFindings) button{border-radius:0!important;border:0!important;border-right:1px solid #20232433!important;background:transparent!important;font:500 10px var(--f-mono)!important;text-transform:uppercase;letter-spacing:.05em;color:var(--carbon)!important}
 body.living :is(#finishMetals,#finishFindings) button:last-child{border-right:0!important}
 body.living :is(#finishMetals,#finishFindings) button[aria-pressed=true]{background:var(--blue)!important;color:#fff!important}
+
+/* ── 038 · Material instrument states (appended; no other rule changed) ───────────────── */
+/* Base resin compartments: a swatch of each body under raking light. */
+body.living #sheet .base-grid>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:76px}
+body.living #sheet .base-grid i{width:30px;height:30px;border:1px solid var(--carbon);border-radius:50%;
+  background:linear-gradient(135deg,#ffffffd0,#e8eef2 45%,#c9d3d8)}
+body.living #sheet .base-grid [data-base=Milk] i{background:radial-gradient(circle at 35% 30%,#fff,#f1eee6 55%,#d9d4c8)}
+body.living #sheet .base-grid [data-base=Opal] i{background:conic-gradient(from 210deg,#f3efe4,#d7e3f1,#efe1ea,#e9efd9,#f3efe4)}
+body.living #sheet .base-grid>button[aria-pressed=true] i{border-color:#fff;box-shadow:0 0 0 2px var(--blue)}
+/* The dosage line names the next action: carbon bar when an action is ready, blue once pigment is in the resin, hairline while waiting. */
+body.living #bench .dosage #inkCue{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:9px;position:relative}
+body.living #bench .dosage #inkCue::before{content:"";position:absolute;left:0;top:50%;width:3px;height:11px;margin-top:-5.5px;background:var(--hair)}
+body.living[data-ink=selected] #bench .dosage #inkCue::before,body.living[data-ink=manipulate] #bench .dosage #inkCue::before{background:var(--carbon)}
+body.living[data-ink=deposited] #bench .dosage #inkCue::before{background:var(--blue)}
+body.living[data-ink=mixing] #bench .dosage #inkCue::before{background:var(--blue);animation:cue038 .9s steps(2) infinite}
+body.living[data-ink=waiting] #bench .dosage #inkCue,body.living[data-ink=empty] #bench .dosage #inkCue{color:var(--carbon);opacity:.7}
+@keyframes cue038{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){body.living[data-ink=mixing] #bench .dosage #inkCue::before{animation:none}}
+/* A deposited pigment carries a small carbon tick, distinct from the selected (sulfur) ring. */
+body.living #desk #bench #pigments [data-deposited]{position:relative}
+body.living #desk #bench #pigments [data-deposited]::after{content:"";display:block!important;position:absolute;right:3px;bottom:3px;width:5px;height:5px;background:var(--carbon);box-shadow:0 0 0 1px var(--paper)}
+/* Mixing instruments that cannot act yet read as waiting compartments, not disabled controls. */
+body.living #bench #rack :is(#rod,#needle,#paddle)[data-waiting]:not([aria-pressed=true]) i{opacity:.4}
+body.living #bench #rack :is(#rod,#needle,#paddle)[data-waiting][aria-pressed=true]{background:repeating-linear-gradient(135deg,var(--blue) 0 6px,#0759adcc 6px 12px)!important}
+
+/* ── 038 · Microdetail (field report) ─────────────────────────────────────────────────── */
+/* Field labels never break inside a word ("NAM/E"); the value field yields instead. */
+body.living #sheet #fields label.line{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+body.living #sheet #fields label.line>:is(input,select){min-width:0;flex:0 1 auto}
+body.living #sheet #fields label.line>input[type=text]{flex:1 1 auto;width:auto}
+/* Primary bars hold their label off the edge: the same 18px inset as the sheet margin. */
+body.living #sheet #fields .atelier-commit,body.living #kept #finishSave,body.living #seal #commit{padding-left:18px!important;padding-right:18px!important}
+/* Chamber reading: scales with its column instead of truncating ("READY TO RELE…"); wraps at the slash as a last resort. */
+body.living[data-activity=cure] #desk #receipt{font-size:clamp(17px,4.6vw,26px)!important;white-space:normal!important;text-overflow:clip!important;text-wrap:balance}

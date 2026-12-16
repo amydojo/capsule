@@ -617,7 +617,17 @@ function engine(){
   };
   $("tune").onclick = () => {
     edit("Recipe & cure");
-    for(const [id,title] of [["material","Resin"],["duration","Cure"]]){
+    // 038 · Base resin is one tap from Resin: three compartments, same canonical select underneath.
+    V("small","supply-heading","Base resin")
+    const base=V("div","mold-grid base-grid")
+    for(const m of [...$("material").options].map(o=>o.value)){
+      const b=document.createElement("button");b.type="button";b.dataset.base=m
+      b.innerHTML='<i aria-hidden="true"></i><span></span>';b.querySelector("span").textContent=m
+      b.setAttribute("aria-pressed",String(drafts.material===m))
+      b.onclick=()=>{if(drafts.material===m)return;$("material").value=m;$("material").onchange({target:$("material")});for(const x of base.children)x.setAttribute("aria-pressed",String(x.dataset.base===m))}
+      base.append(b)
+    }
+    for(const [id,title] of [["duration","Cure"]]){
       const line=V("label","line",title)
       const control=$(id).cloneNode(true)
       control.removeAttribute("id");control.hidden=false;control.value=drafts[id]
@@ -718,12 +728,17 @@ function engine(){
   const groundFor=rig=>rig==="spectral"?"#18232e":rig==="crystal"?"#d6e0e2":"#eadbc7";
   const rigFor=env=>independent||lab.has("study")?null:env==="conservation"?"spectral":treatment==="spectral"?"atelier":treatment;
   const darkDefault=treatment==="spectral"||["luminance","gravity"].includes(new URLSearchParams(location.search).get("study"));let exhibitions={active:"Private collection",layouts:{"Private collection":{dark:darkDefault,positions:{}}}},returnScroll=0,encounterEntries=[],encounterIndex=0,encounterOrigin=null,encounterFromLive=false;
+  /* 038 · One definition of a valid field position, shared by archive validation, default layouts, arrow nudges,
+     drags and commit. The bounds are the archive's (unchanged since 021); the UI now lives inside them. */
+  const FIELD=Object.freeze({x:[8,92],y:[10,1400],w:[22,110],r:360});
+  const fieldValid=p=>!!p&&[p.x,p.y,p.w,p.r].every(Number.isFinite)&&p.x>=FIELD.x[0]&&p.x<=FIELD.x[1]&&p.y>=FIELD.y[0]&&p.y<=FIELD.y[1]&&p.w>=FIELD.w[0]&&p.w<=FIELD.w[1]&&Math.abs(p.r)<=FIELD.r&&[0,1,2].includes(p.pose);
+  const fieldClamp=p=>({...p,x:E.clamp(p.x,...FIELD.x),y:E.clamp(p.y,...FIELD.y),w:E.clamp(p.w,...FIELD.w),r:p.r%FIELD.r});
   function checkedExhibitions(raw,allowed=null){
     if(!raw||typeof raw!=="object"||Array.isArray(raw)||!raw.layouts||typeof raw.layouts!=="object"||Array.isArray(raw.layouts))throw Error("Invalid exhibitions");
     const layouts=Object.create(null),names=Object.keys(raw.layouts);if(!names.length||names.length>20)throw Error("Exhibition limit exceeded");
     for(const name of names){if(!name.trim()||name.length>80||["__proto__","constructor","prototype"].includes(name))throw Error("Invalid exhibition name");const l=raw.layouts[name];if(!l||typeof l.dark!=="boolean"||!l.positions||typeof l.positions!=="object"||Array.isArray(l.positions)||Object.keys(l.positions).length>30)throw Error("Invalid arrangement");const positions=Object.create(null);for(const [k,p] of Object.entries(l.positions)){if(allowed&&!allowed.has(k))throw Error("Unknown arrangement identity");
       if(p?.field===true){
-        if(![p.x,p.y,p.w,p.r].every(Number.isFinite)||p.x<8||p.x>92||p.y<10||p.y>1400||p.w<22||p.w>110||Math.abs(p.r)>360||![0,1,2].includes(p.pose))throw Error("Invalid field position");
+        if(!fieldValid(p))throw Error("Invalid field position");
         positions[k]={field:true,x:p.x,y:p.y,w:p.w,r:p.r,pose:p.pose};continue;
       }if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.w)||!Number.isInteger(p.pose)||p.x<20||p.x>80||p.y<32||p.y>68||p.w<24||p.w>76||p.pose<0||p.pose>2)throw Error("Invalid position");positions[k]={x:p.x,y:p.y,w:p.w,pose:p.pose};}layouts[name]={dark:l.dark,positions};
       if(l.members!==undefined){
@@ -1132,10 +1147,13 @@ function engine(){
       if(wide&&entries.length>1&&!lab.has("study")){
         // 036 · unarranged wide collections ride the crossing rails (same geometry as vault-architecture).
         // Saved arrangements never reach this path.
-        const row=Math.floor(i/10),k=i%10,onA=k%2===0,slot=Math.floor(k/2),count=Math.min(10,entries.length-row*10),per=Math.ceil(count/2);
-        const w=Math.max(9,Math.min(17,64/Math.max(2,per)));
+        // 038 · defaults must be committable: the 036 values (w 9–17, x from 6) lay outside the archive's field
+        // bounds, so Arrange → Done rejected every untouched object ("Invalid field position"). Six per row,
+        // three per rail, w ≥ 22, x inside [12, 88] so the silhouette stays inside the field.
+        const row=Math.floor(i/6),k=i%6,onA=k%2===0,slot=Math.floor(k/2),count=Math.min(6,entries.length-row*6),per=Math.ceil(count/2);
+        const w=per===1?26:per===2?24:22;
         // Rails cross near x≈26%: rail A (rising) takes the right span, rail B the left, interleaved.
-        const x=per===1?(onA?66:22):onA?40+slot*(52/(per-1)):6+slot*(52/(per-1));
+        const x=per===1?(onA?66:26):onA?44+slot*(44/(per-1)):12+slot*(44/(per-1));
         const angle=onA?-.24:.24,cy=(46+row*58)+(onA?-6:6),deckTop=cy-4.6*.36+Math.tan(angle)*(x-50);
         return {field:true,x,y:deckTop-.3*w*540/520,w,r:0,pose:i%3}
       }
@@ -1208,7 +1226,7 @@ function engine(){
     const arch={key:archCache.key,layers:archCache.layers,timer:0,failed:false,busy:false,parallax:archCache.parallax,raf:0};
     function architecture(){clearTimeout(arch.timer);arch.timer=setTimeout(buildArchitecture,90)}
     function mountArchitecture(){
-      const L=arch.layers;if(!L||editing)return;
+      const L=arch.layers;if(!L)return;
       if(!L.far.isConnected){field.prepend(L.far,L.mid);field.append(L.near)}
       field.classList.add("architected");parallax();
     }
@@ -1216,18 +1234,20 @@ function engine(){
     function onArchScroll(){if(!reduced&&arch.layers&&!arch.raf)arch.raf=requestAnimationFrame(parallax)}
     exhibition.addEventListener("scroll",onArchScroll,{passive:true});
     async function buildArchitecture(){
-      if(epoch!==catalogueEpoch||arch.failed||arch.busy||editing||lab.has("study")||!nodes.length)return;
+      if(epoch!==catalogueEpoch||arch.failed||arch.busy||lab.has("study")||!nodes.length)return;
       const W=field.clientWidth,H=field.clientHeight;if(!W||!H)return;
       const cq=W/100;let rows=Math.max(field.classList.contains("transit")?Math.max(3,Math.ceil(entries.length/3)):0,Math.ceil((H-38*cq)/(43*cq))+1);
       // 037 · sparse collections: only the rails that carry objects plus one receding gallery rail; the hall carries
       // the rest of the field instead of a ladder of empty rails. Rails follow saved positions too.
-      if(entries.length<=2)rows=Math.min(rows,Math.max(2,...nodes.map(n=>Math.floor((n.pos.y+.3*n.pos.w*540/520-38)/43)+2)));
+      if(entries.length<=2&&!editing)rows=Math.min(rows,Math.max(2,...nodes.map(n=>Math.floor((n.pos.y+.3*n.pos.w*540/520-38)/43)+2)));
       const wideField=wideQuery.matches&&field.classList.contains("transit");
       const rails=[];
       // Wide (VAULT 032 · 06): two long rails cross as an X through the panoramic hall, repeating down the field.
       if(wideField)for(let r=0;r*58*cq<H;r++){const y=(46+r*58)*cq;rails.push({cx:W*.5,cy:y-6*cq,length:W*1.5,angle:-.24,truss:4.6*cq},{cx:W*.5,cy:y+6*cq,length:W*1.5,angle:.24,truss:4.6*cq})}
       else for(let r=0;r<rows;r++)rails.push({cx:W/2,cy:(38+r*43+4.5)*cq,length:W*1.32,angle:(r%2?-1:1)*11.31*Math.PI/180,truss:7*cq});
-      const carriers=nodes.filter(n=>!n.b.hidden).map(n=>{const w=n.pos.w/100*W;return {x:Math.round(n.pos.x/100*W),y:Math.round(n.pos.y/100*W+.3*w*540/520),w:Math.round(.52*w)}});
+      // While arranging, the rails stay (compose against the real architecture) but carriers are omitted: they
+      // follow each move, and re-rendering per nudge is not affordable. Done restores them.
+      const carriers=editing?[]:nodes.filter(n=>!n.b.hidden).map(n=>{const w=n.pos.w/100*W;return {x:Math.round(n.pos.x/100*W),y:Math.round(n.pos.y/100*W+.3*w*540/520),w:Math.round(.52*w)}});
       const reach=reduced?0:Math.max(0,exhibition.scrollHeight-exhibition.clientHeight)*.18;
       const spec={width:W,height:Math.ceil(H),rails,carriers,wide:wideQuery.matches,dark:env==="conservation",parallax:Math.ceil(reach)};
       const key=JSON.stringify(spec);
@@ -1247,7 +1267,9 @@ function engine(){
     function render(){
       resumeJobs();returning?.finish();touch=null;points.clear();gesture=null;field.replaceChildren();nodes=[];jobs=[];
       field.classList.toggle("edit",editing);frameRails()
-      field.classList.toggle("transit",!editing&&!Object.keys(draft.positions).length&&!lab.has("study"))
+      // 038 · one composition: the VAULT 032 transit field holds the default view, Arrange and every saved arrangement,
+      // so positions previewed while arranging are exactly the positions exhibited after Done (same width, same rails).
+      field.classList.toggle("transit",!lab.has("study"))
       if(field.classList.contains("transit")&&entries.length){
         for(let row=0;row<Math.max(3,Math.ceil(entries.length/3));row++){
           const rail=V("div","girder",null,field)
@@ -1334,12 +1356,12 @@ function engine(){
         vbutton(t,()=>{remember();apply(n,{...n.pos,[key]:n.pos[key]+d})},adjust).setAttribute("aria-label",name);
       }
       const actions=line();actions.classList.add("commit-row");vbutton("Cancel",()=>catalogue({restore:true}),actions);
-      vbutton("Done",()=>{if(draft.members?.length===0){vaultNotice("Include at least one object");return}for(const o of nodes)draft.positions[o.k]=o.pos;if(updateExhibition(draft))catalogue({restore:true})},actions).classList.add("command-primary");
+      vbutton("Done",()=>{if(draft.members?.length===0){vaultNotice("Include at least one object");return}const outside=nodes.find(o=>!fieldValid(o.pos));if(outside){select(outside);vaultNotice("Move "+labelOf(outside)+" inside the exhibition");return}for(const o of nodes)draft.positions[o.k]=o.pos;if(updateExhibition(draft))catalogue({restore:true})},actions).classList.add("command-primary");
     }
     function select(n){selected=n.k;nodes.forEach(o=>o.b.classList.toggle("selected",o===n));controls()}
     function remember(){history.push(clone(draft));if(history.length>60)history.shift()}
     function apply(n,p){
-      p.x=E.clamp(p.x,8,92);p.y=E.clamp(p.y,10,1400);p.w=E.clamp(p.w,22,110);p.r%=360;
+      p=fieldClamp(p);
       draft.positions[n.k]=n.pos=p;place(n);height()
     }
     function vector(){
@@ -2061,7 +2083,19 @@ function engine(){
     $("mixing").textContent=active===null?"Hold":isTool()?instrument()[0].toUpperCase()+instrument().slice(1):recipe?.name||names[active]
     $("mixing").setAttribute("aria-pressed",active!==null)
     $("stir").disabled=!drafts.alchemy?.events.length
-    document.querySelectorAll('[data-dye]').forEach((b,i)=>b.setAttribute("aria-pressed",!recipe&&active===i))
+    const f=drafts.alchemy&&formula(drafts.alchemy)
+    document.querySelectorAll('[data-dye]').forEach((b,i)=>{b.setAttribute("aria-pressed",!recipe&&active===i);b.toggleAttribute("data-deposited",!!f?.[i])})
+    cue()
+  }
+  // 038 · The next action is stated before the gesture: selected, ready to deposit, deposited, ready to manipulate, mixing.
+  function cue(){
+    const deposited=!!drafts.alchemy?.events.some(e=>e.mix),tool=isTool()
+    const name=active===null?"":tool?instrument()[0].toUpperCase()+instrument().slice(1):recipe?.name||names[active]
+    const state=paint?.rod?"mixing":inlay||inspect?"":active===null?"hold":!drafts.fill?"empty":tool?(deposited?"manipulate":"waiting"):deposited?"deposited":"selected"
+    const text={mixing:name+" · mixing",hold:"Hold · drag to turn",empty:"Pour resin first",waiting:name+" · deposit pigment first",manipulate:name+" · drag through resin",deposited:name+" · tap to add · rod to mix",selected:name+" · tap resin to deposit"}[state]
+    document.body.dataset.ink=state
+    $("inkCue").textContent=text||"Pigment / dose"
+    for(const id of instruments)$(id).toggleAttribute("data-waiting",!deposited)
   }
   $("mixing").onclick=()=>selectDye(active===null?0:null)
   palettes.forEach((v,i)=>{
@@ -2100,7 +2134,7 @@ function engine(){
     surface.setPointerCapture(e.pointerId)
     if(isTool()){
       paint.rod=true;paint.last=e.timeStamp
-      showRod(e);return
+      showRod(e);cue();return
     }
     paint.timer=setTimeout(()=>{if(paint?.id===e.pointerId&&!paint.event)drop()},220)
   }

@@ -76,7 +76,7 @@ def recovery(p):
     p.set_default_timeout(30000)
     p.wait_for_selector('#preview:visible')
     tap("#resin")
-    p.select_option("#fields select[aria-label=Resin]","Milk")
+    p.click("#fields [data-base=Milk]")
     assert state()["draft"]["material"]=="Milk"
     tap("#done")
     p.set_viewport_size(dict(width=1280,height=800))

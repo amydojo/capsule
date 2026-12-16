@@ -17,7 +17,7 @@ with sync_playwright() as w:
   p.goto(URL);p.wait_for_selector("#object3d:visible")
   for i,mat in enumerate(["Clear","Milk","Opal"]):
     if i:p.click('#resume');p.wait_for_selector('#pour:visible')
-    p.click('#resin');p.wait_for_timeout(300);p.locator('#fields select').first.select_option(mat);p.click('#done')
+    p.click('#resin');p.wait_for_timeout(300);p.click(f'#fields [data-base={mat}]');p.click('#done')
     p.select_option('#duration','0')
     for _ in range(3):p.locator('#pour').press('Enter')
     p.click('#commit');p.wait_for_selector('#release:enabled');p.click('#release');p.wait_for_selector('#finishStart:visible')

@@ -12,7 +12,7 @@ BURGUNDY={"rgb(152, 57, 49)","rgb(146, 55, 47)"}
 burgundy=lambda p,scope:p.evaluate("""([scope,bad])=>[...document.querySelectorAll(scope)].filter(e=>e.checkVisibility?.()&&e.getClientRects().length).flatMap(e=>{const s=getComputedStyle(e);return [s.color,s.backgroundColor,s.borderTopColor].filter(c=>bad.includes(c)).map(c=>(e.id||e.className||e.tagName)+':'+c)})""",[scope,list(BURGUNDY)])
 inview=lambda p,sel:p.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+.5&&r.height>0}",sel)
 def make(p,mat=None):
-  if mat:p.click('#resin');p.wait_for_timeout(300);p.locator('#fields select').first.select_option(mat);p.click('#done')
+  if mat:p.click('#resin');p.wait_for_timeout(300);p.click(f'#fields [data-base={mat}]');p.click('#done')
   p.select_option('#duration','0')
   for _ in range(3):p.locator('#pour').press('Enter')
   p.click('#commit');p.wait_for_selector('#release:enabled');p.click('#release');p.wait_for_selector('#finishStart:visible')
