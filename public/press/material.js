@@ -1,6 +1,9 @@
 import {createQuality} from "./research/quality-024.mjs";
 import {lightingStudy} from "./research/lighting-026.mjs";
 import {SIZE as FINISH_SIZE,field as finishField} from "./research/finishing.mjs";
+// Finishing appearance model. 038 renders gilding as metal leaf; ?gild=016 keeps the historical diffuse tone.
+// Recorded finishing operations are unchanged either way; only their rendering is versioned.
+export const GILD_MODEL=globalThis.location&&new URLSearchParams(location.search).get("gild")==="016"?0:1;
 import {field,N,D} from "./research/alchemy.mjs";
 import {deform} from "./research/elastic.mjs";
 import {MoldAtelier} from "./atelier.js";
@@ -169,7 +172,7 @@ function resin() {
     dispersion: 0.1,
   });
   const fields = {
-    lightRig:new V(),inclusionLight:new T.Vector2(-.046,.060),additives:0,quick:18,volume:null,wetHeight:0,finishMask:null,finishOn:0,
+    lightRig:new V(),inclusionLight:new T.Vector2(-.046,.060),additives:0,quick:18,volume:null,wetHeight:0,finishMask:null,finishOn:0,gildModel:GILD_MODEL,
     heights: new V(-0.132, 0, 0.132),
     modern: 0,
     cloudiness: 0,
@@ -203,7 +206,7 @@ function resin() {
       `varying float radial; varying vec3 localP;
  uniform highp sampler3D volume; uniform float wetHeight,quick,additives;
  uniform float flow,opal,tag,seed,cut1,cut2;
- uniform sampler2D finishMask; uniform float finishOn;
+ uniform sampler2D finishMask; uniform float finishOn,gildModel;
  uniform vec3 lightRig; uniform vec2 inclusionLight; uniform vec3 heights; uniform float modern,cloudiness,suspended;
  uniform sampler2D rearFilm,midFilm,frontFilm;
  uniform mat4 localView,localProjection;
@@ -243,6 +246,10 @@ function resin() {
  float frost=finishOn*max(0.,(authoredFinish.r-.502)*2.);
  float polish=finishOn*max(0.,(.502-authoredFinish.r)*2.);
  float gild=finishOn*authoredFinish.g,etch=finishOn*authoredFinish.b;
+ // GILD 038: leaf coverage is a crisp, slightly torn threshold of the authored mask; 016 keeps the soft mask.
+ float leafGrain=cloud(fu*vec2(260.,520.))+.5*cloud(fu*vec2(700.,1400.))-.75;
+ float leaf=gildModel>.5?finishOn*smoothstep(.28,.36,authoredFinish.g+.08*leafGrain):gild;
+ roughnessFactor=mix(roughnessFactor,.16,gildModel*leaf);
  roughnessFactor=clamp(roughnessFactor*(1.-.65*polish)+.7*frost+.24*etch,.018,1.);
  `).replace(
         "#include <transmission_fragment>",
@@ -266,7 +273,7 @@ function resin() {
  material.thickness=thickness*(1.+grazing*1.6+.2*vein);
  `,
             )
-            .replace("material.transmission = transmission;","material.transmission = transmission*(1.-.77*gild-.32*frost);")
+            .replace("material.transmission = transmission;","material.transmission = transmission*(1.-(gildModel>.5?.97*leaf:.77*gild)-.32*frost);")
             .replace(
               "material.attenuationColor = attenuationColor;",
               "material.attenuationColor = attenuationColor*pigment;",
@@ -359,7 +366,22 @@ function resin() {
  totalDiffuse=mix(totalDiffuse,totalDiffuse*.62+vec3(.46,.48,.47),frost*.67);
  totalDiffuse=mix(totalDiffuse,totalDiffuse*.43+vec3(.46),etch*.62);
  float shine=.44+.56*pow(max(0.,dot(normal,normalize(vec3(-.5,.7,.5)))),3.);
- totalDiffuse=mix(totalDiffuse,metalTone*shine+totalSpecular*.62,gild*.96);
+ if(gildModel>.5){
+   // GILD 038 · metal leaf: a conductor has no diffuse body; its colour is the tinted reflection of the room.
+   // Crisp torn edge from the authored mask (threshold with fine grain), per-flake tone variation, and a
+   // view-dependent studio reflection (bright above, dark below) with one tight key highlight. No added glow.
+   // Leaf is laid in overlapping, slightly crinkled sheets: each tilts the reflection a little, so the
+   // surround breaks into bright and deep facets (how leaf reads as metal), never pixel noise.
+   vec2 crinkle=vec2(cloud(fu*vec2(54.,108.)),cloud(fu*vec2(54.,108.)+7.3))-.5+.35*(vec2(cloud(fu*vec2(170.,340.)),cloud(fu*vec2(170.,340.)+2.9))-.5);
+   vec3 vd=normalize(vViewPosition),R=normalize(reflect(-vd,normal)+vec3(crinkle*.95,0.));
+   // Studio surround: soft box up-left, darker floor right. Tilting the specimen sweeps the leaf through it.
+   float room=smoothstep(-.5,.65,R.y-.45*R.x);
+   float sheen=pow(max(0.,dot(R,normalize(vec3(-.45,.55,.7)))),14.),key=pow(max(0.,dot(R,normalize(vec3(-.5,.7,.5)))),70.);
+   vec3 mt=metalTone*metalTone;                                    // inter-reflection saturates the colour
+   vec3 body=mix(mt*.3,mt*.95+metalTone*.12,room);
+   vec3 leafRGB=body+metalTone*sheen*.7+mix(metalTone,vec3(1.),.3)*key*.9;
+   totalDiffuse=mix(totalDiffuse,leafRGB,leaf);
+ }else totalDiffuse=mix(totalDiffuse,metalTone*shine+totalSpecular*.62,gild*.96);
  totalSpecular*=1.+.45*polish;
  `,
       );

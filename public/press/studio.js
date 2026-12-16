@@ -926,7 +926,7 @@ function engine(){
     return studyPacks.get(path)
   }
   let liveOwner=null,makePath;
-  function portraitKey(opt,k){const optics=lightingCachePrefix(location.search)+(opticalAlpha(opt)?"optical-037-v1:":"");return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
+  function portraitKey(opt,k){const optics=lightingCachePrefix(location.search)+(opticalAlpha(opt)?"optical-037-v1:":"")+(new URLSearchParams(location.search).get("gild")==="016"?"":"gild-038:");return optics+(opt.rig?"material-022-v1:"+opt.rig+":":"exhibition-021-v2:")+[opt.env,opt.yaw,opt.pitch,opt.light,opt.scale].join(":")+":"+k;
   }
   const hot=new Map(),encoding=new Map();
   function rememberPortrait(key,blob){
@@ -1430,7 +1430,7 @@ function engine(){
       const interrupted=returning?.n===first?returning.plate.motor.state:null;
       returning?.finish();
       
-      let lighting=false,index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0;
+      let lighting=false,index=nodes.indexOf(first),current=first,macro=false,drag=null,rotation,frame=0,F=null;
       focus=V("div","flight");const footer=V("div","focusbar",null,focus);
       returnScroll=exhibition.scrollTop;exhibition.style.overflow="hidden";field.classList.add("away");dock.style.visibility="hidden";field.inert=dock.inert=true;
       museumBack.textContent="‹ Collection";const oldBack=museumBack.onclick;
@@ -1471,12 +1471,28 @@ function engine(){
           q[0]+=(old-size)/2;q[1]+=(old-size)*.51923;q[2]*=old/size;v[2]*=old/size;
           p.style.width=size+"px";
         }
-        positionAll();if(live){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+        positionAll();if(live){layoutFrame();cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
       };
+      // 038 · Photographic frame: the 4:5 rectangle on screen IS the 1080×1350 export. Largest 4:5 rect in the
+      // free stage (clear of masthead and instruments); the export copies exactly what lies inside it.
+      const frameEl=V("div","capture-frame",null,focus),groundEl=V("div","capture-ground",null,focus);
+      frameEl.hidden=groundEl.hidden=true;V("span","capture-format","4:5 · 1080 × 1350",frameEl);
+      function layoutFrame(){
+        if(!live){frameEl.hidden=groundEl.hidden=true;F=null;return}
+        const fo=focus.getBoundingClientRect(),fr=footer.getBoundingClientRect(),side=fr.left>innerWidth*.4;
+        const a=side?{l:fo.left+20,t:fo.top+14,r:fr.left-24,b:fo.bottom-18}:{l:12,t:fo.top+10,r:innerWidth-12,b:fr.top-24};
+        const plate=plates.get(current),cx=E.clamp(x+size/2,a.l,a.r),cy=(a.t+a.b)/2;
+        const hw=Math.max(60,Math.min(cx-a.l,a.r-cx,(a.b-a.t)/2.5));
+        F={x:cx-hw,y:cy-1.25*hw,w:2*hw,h:2.5*hw};
+        for(const el of [frameEl,groundEl])Object.assign(el.style,{left:F.x+"px",top:F.y+"px",width:F.w+"px",height:F.h+"px"}),el.hidden=false;
+        const k=1080/F.w;groundEl.style.background=`radial-gradient(circle ${1200/k}px at ${238/k}px ${203/k}px,${rig==="spectral"?"#42668265":"#fffdf665"},transparent),${ground}`;
+        if(plate&&!drag){y=cy-plate.offsetHeight/2;positionAll()}
+      }
       function resetLive(){
         exposure=null;cancelAnimationFrame(frame);if(liveOwner===plates)liveOwner=null;live=macro=lighting=false;resumeJobs();
         plates.get(current)?.querySelector("canvas")?.remove();
         const im=plates.get(current)?.querySelector("img");if(im){im.hidden=false;im.style.transform=""}
+        y=wideQuery.matches?(innerHeight+44-size*1.03846)/2:innerHeight*.43-size*.52;layoutFrame();if(focus)positionAll()
       }
       let exposure=null,shutter,requested=0;
       function arm(value){
@@ -1484,7 +1500,7 @@ function engine(){
         if(shutter)shutter.disabled=!value
       }
       function capture(){
-        if(!live||drag||liveOwner!==plates||!exposure||exposure.rotation!==rotation||exposure.macro!==macro){
+        if(!live||drag||liveOwner!==plates||!exposure||!F||exposure.rotation!==rotation||exposure.macro!==macro){
           vaultNotice("Let the image settle, then capture again.");return
         }
         // Copy the completed frame only. No second WebGL render or changed pose.
@@ -1492,7 +1508,7 @@ function engine(){
         canvas.width=1080;canvas.height=1350;
         g.fillStyle=ground;g.fillRect(0,0,1080,1350);
         const fill=g.createRadialGradient(238,203,0,238,203,1200);
-        fill.addColorStop(0,rig==="spectral"?"#42668265":"#fffdf665");fill.addColorStop(1,"transparent");
+        /* 038: fade to the same hue at zero alpha; "transparent" (black) greys the halo in non-premultiplied canvas gradients */fill.addColorStop(0,rig==="spectral"?"#42668265":"#fffdf665");fill.addColorStop(1,rig==="spectral"?"#42668200":"#fffdf600");
         g.fillStyle=fill;g.fillRect(0,0,1080,1350);
         const crop=document.createElement("canvas"),frame2d=crop.getContext("2d");
         crop.width=exposure.canvas.width;crop.height=exposure.canvas.height;
@@ -1503,8 +1519,10 @@ function engine(){
           fade.addColorStop(0,"black");fade.addColorStop(1,"transparent");
           frame2d.globalCompositeOperation="destination-in";frame2d.fillStyle=fade;frame2d.fillRect(-1,-1,2,2)
         }
-        g.translate(540,675);g.rotate(current.pos.r*Math.PI/180);
-        const w=1080*size/Math.min(innerWidth,size)*(macro?1.43:1),h=w*crop.height/crop.width;
+        // 038: the export is the on-screen 4:5 frame, scaled. Same centre, scale, rotation and macro magnification.
+        const view=exposure.canvas,r0=view.getBoundingClientRect(),k=1080/F.w,mag=macro?1.43:1;
+        const w=view.offsetWidth*mag*k,h=view.offsetHeight*mag*k;
+        g.translate((r0.left+r0.width/2-F.x)*k,(r0.top+r0.height/2-F.y)*k);g.rotate(current.pos.r*Math.PI/180);
         g.drawImage(crop,-w/2,-h/2,w,h);
         const name=current.c.id+(macro?"-detail":"-portrait")+".png";
         canvas.toBlob(blob=>{
@@ -1516,13 +1534,13 @@ function engine(){
         if(!focus||!live||liveOwner!==plates||epoch!==catalogueEpoch)return;if(!inspector){if(loading)frame=requestAnimationFrame(draw);else{resetLive();caption();vaultNotice("3D unavailable")}return}
         const {c,opt}=current,s=c.demoldSnapshot??c.finalState??E.snapshot(c,c.released);
         const began=performance.now();
-        const quality=inspector.update(c,s,{...opt,...rotation,focal:macro,qualityTarget:macro?832:(size>=700?1040:size>=590?960:780),displayWidth:size,presentationTiming:true,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0});
+        const look={...opt,...rotation,focal:macro,qualityTarget:macro?832:(size>=700?1040:size>=590?960:780),displayWidth:size,presentationTiming:true,scale:opt.scale,exhibition:env,free:true,finishing:c.finishing??null,pouring:false,moving:!!drag,stir:0,lifting:0};const quality=inspector.update(c,s,look);
         if(!inspector.portraitReady(c)){
           if(++rotation.retries>60){resetLive();caption();vaultNotice("Inclusion unavailable");return}
           cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);return
         }
         const plate=plates.get(current),canvas=plate.querySelector("canvas")||V("canvas","",null,plate);
-        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}const st=globalThis.__capsuleRenderStats,t0=performance.now();canvas.getContext("2d",{willReadFrequently:true}).clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);const t1=performance.now();/* 036: drag and refining frames are provisional (never armed for capture): skip the synchronous readback and CPU matte; a soft mask hides the near-ground exposure edge. Settled frames are matted exactly as before. */const provisional=(!!drag||!!quality?.refining)&&!macro;if(!macro&&!provisional)matte(canvas);if(st){st.copyMs=(st.copyMs||0)+t1-t0;st.matteMs=(st.matteMs||0)+performance.now()-t1;st.mattes=(st.mattes||0)+(macro||provisional?0:1);st.provisional=(st.provisional||0)+(provisional?1:0)}canvas.style.maskImage=macro||provisional?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";const original=plate.querySelector("img");original.hidden=true;
+        canvas.style.transform=macro?"scale(1.43)":"";if(canvas.width!==oc.width||canvas.height!==oc.height){canvas.width=oc.width;canvas.height=oc.height}const st=globalThis.__capsuleRenderStats,t0=performance.now();canvas.getContext("2d",{willReadFrequently:true}).clearRect(0,0,canvas.width,canvas.height);canvas.getContext("2d").drawImage(oc,0,0);const t1=performance.now();/* 036: drag and refining frames are provisional (never armed for capture): skip the synchronous readback and CPU matte; a soft mask hides the near-ground exposure edge. Settled frames are matted exactly as before. */const provisional=(!!drag||!!quality?.refining)&&!macro;const optical=!provisional&&opticalAlpha({...opt,env});/* 038: settled examination frames use the PHOTON 037 optical alpha (black/white exposures), the same transmission the approach portrait and Vault plate show, so a clear specimen keeps one appearance from plate to examination to file. */if(optical){const k=opticalPortrait(c,s,{...look,presentationTiming:false,moving:false});const g2=canvas.getContext("2d");g2.clearRect(0,0,canvas.width,canvas.height);g2.drawImage(k,0,0)}else if(!macro&&!provisional)matte(canvas);if(st){st.copyMs=(st.copyMs||0)+t1-t0;st.matteMs=(st.matteMs||0)+performance.now()-t1;st.mattes=(st.mattes||0)+(macro||provisional||optical?0:1);st.optical=(st.optical||0)+(optical?1:0);st.provisional=(st.provisional||0)+(provisional?1:0)}canvas.style.maskImage=macro||provisional?"radial-gradient(ellipse closest-side,#000 82%,transparent 100%)":"";const original=plate.querySelector("img");original.hidden=true;
         // 036: adaptive quality sees input-to-frame latency (queueing behind a busy GPU or compositor
         // included), not only CPU submit time, which is ~constant across devices.
         if(drag)inspector.feedback(Math.max(performance.now()-began,requested?performance.now()-requested:0));
@@ -1561,6 +1579,7 @@ function engine(){
           const prev=vbutton("‹ Previous",()=>step(-1),navigation);prev.setAttribute("aria-label","Previous");prev.disabled=!index;
           const next=vbutton("Next ›",()=>step(1),navigation);next.setAttribute("aria-label","Next");next.disabled=index>=nodes.length-1;
         }
+        focus.classList.toggle("examining",live);requestAnimationFrame(layoutFrame)
       }
       function step(d){
         if(d)current.b.classList.remove("lifted");index=E.clamp(index+d,0,nodes.length-1);current=nodes[index];current.b.classList.add("lifted");positionAll();caption()

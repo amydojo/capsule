@@ -172,3 +172,25 @@ body.living #sheet #fields label.line>input[type=text]{flex:1 1 auto;width:auto}
 body.living #sheet #fields .atelier-commit,body.living #kept #finishSave,body.living #seal #commit{padding-left:18px!important;padding-right:18px!important}
 /* Chamber reading: scales with its column instead of truncating ("READY TO RELE…"); wraps at the slash as a last resort. */
 body.living[data-activity=cure] #desk #receipt{font-size:clamp(17px,4.6vw,26px)!important;white-space:normal!important;text-overflow:clip!important;text-wrap:balance}
+
+/* ── 038 · Optical encounter: explicit 4:5 photographic frame ────────────────────────────── */
+/* Inside the frame: the export ground. Outside: the room, veiled, so the specimen area is unmistakable and the
+   instruments never sit on it. Corner registration marks in carbon; the format is stated, not implied. */
+body #exhibition .flight .capture-ground{position:fixed;z-index:-1;pointer-events:none}
+body #exhibition .flight .capture-frame{position:fixed;z-index:2;pointer-events:none;
+  box-shadow:0 0 0 200vmax color-mix(in srgb,var(--paper) 74%,transparent);
+  background:
+    linear-gradient(var(--carbon),var(--carbon)) 0 0/14px 1px,linear-gradient(var(--carbon),var(--carbon)) 0 0/1px 14px,
+    linear-gradient(var(--carbon),var(--carbon)) 100% 0/14px 1px,linear-gradient(var(--carbon),var(--carbon)) 100% 0/1px 14px,
+    linear-gradient(var(--carbon),var(--carbon)) 0 100%/14px 1px,linear-gradient(var(--carbon),var(--carbon)) 0 100%/1px 14px,
+    linear-gradient(var(--carbon),var(--carbon)) 100% 100%/14px 1px,linear-gradient(var(--carbon),var(--carbon)) 100% 100%/1px 14px;
+  background-repeat:no-repeat}
+body #exhibition .flight .capture-frame[hidden],body #exhibition .flight .capture-ground[hidden]{display:none}
+body #exhibition .flight .capture-format{position:absolute;left:0;top:100%;margin-top:6px;font:500 9px/1 var(--f-mono);letter-spacing:.08em;color:var(--carbon);opacity:.7;white-space:nowrap}
+body #exhibition .flight .focusbar{z-index:3}
+/* Examining on a narrow screen: compact caption so the frame can be large. */
+@media (max-width:639px),(max-width:899px) and (orientation:portrait){
+  body #exhibition .flight.examining .focusbar{bottom:max(8px,env(safe-area-inset-bottom))}
+  body #exhibition .flight.examining .focusbar>.vault-kicker:first-child,body #exhibition .flight.examining .focusbar>p{display:none}
+  body #exhibition .flight.examining .focusbar h2{font-size:19px!important;margin:0 auto 4px!important}
+}

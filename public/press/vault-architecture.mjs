@@ -12,7 +12,7 @@ import * as T from "./vendor/three.module.min.js";
 
 const LUMEN=0xb7afea,BLUE=0x0759ad,VERMILION=0xef482e,ALLOY=0xb0b2b8;
 const SHEAR_X=.22,SHEAR_Y=.46;
-export const ARCHITECTURE_VERSION="vault-037-a";
+export const ARCHITECTURE_VERSION="vault-038-a";
 export const stats=globalThis.__capsuleArchitecture??={renders:0,lastMs:0,lastPixels:0};
 
 let glow=null;
@@ -171,6 +171,11 @@ export function renderArchitecture(spec){
     const pools=new T.Group();mid.add(pools);
     const shadowMat=new T.MeshBasicMaterial({map:glowTexture(),color:dark?0x0b0a12:0x6e66b0,transparent:true,opacity:dark?.5:.3,depthWrite:false});
     const poolMat=new T.MeshBasicMaterial({map:glowTexture(),color:0xfff3d8,transparent:true,opacity:dark?.42:.85,blending:T.AdditiveBlending,depthWrite:false});
+    // 038 · In the lit hall an additive pool put a clear specimen in front of the brightest thing in the room. Instead the
+    // carrier sits in a shaded niche: a soft, warm-grey well behind the specimen (local contrast from the environment,
+    // never from the material) and a tight contact shade where its base meets the pad.
+    const wellMat=new T.MeshBasicMaterial({map:glowTexture(),color:0x6d665c,transparent:true,opacity:.34,depthWrite:false});
+    const contactMat=new T.MeshBasicMaterial({map:glowTexture(),color:0x2a2622,transparent:true,opacity:.42,depthWrite:false});
     const lines=[];
     for(const s of rails){
       const depth=s.truss*2.2;
@@ -202,7 +207,11 @@ export function renderArchitecture(spec){
         const body=new T.Mesh(cart,m.alloy);body.scale.set(padW*.5,Math.max(3,padW*.08),padD*.7);body.position.y=Math.max(3,padW*.08)/2+2;bogie.add(body);
         for(const dx of [-.18,.18]){const wh=new T.Mesh(wheel,m.alloy);const r=Math.max(2,padW*.045);wh.scale.set(r,r,padD*.76);wh.position.set(dx*padW,r*.6,0);bogie.add(wh)}
       }
-      const pool=new T.Mesh(new T.PlaneGeometry(c.w*1.9,c.w*1.9),poolMat);pool.position.set(c.x,-(c.y-c.w*.55),-padD-40);mid.add(pool);
+      if(dark){const pool=new T.Mesh(new T.PlaneGeometry(c.w*1.9,c.w*1.9),poolMat);pool.position.set(c.x,-(c.y-c.w*.55),-padD-40);mid.add(pool)}
+      else{
+        const well=new T.Mesh(new T.PlaneGeometry(c.w*1.55,c.w*1.7),wellMat);well.position.set(c.x+c.w*.04,-(c.y-c.w*.5),-padD-40);mid.add(well);
+        const contact=new T.Mesh(new T.PlaneGeometry(c.w*.95,Math.max(6,padH*2.2)),contactMat);contact.position.set(c.x,-(c.y-padH*.15),padD*.2);mid.add(contact);
+      }
     }
     track(mid);
     const midCanvas=renderLayer(renderer,mid,obliqueCamera(w,h),w,h,ratio(h));
@@ -218,7 +227,10 @@ export function renderArchitecture(spec){
       for(let k=0;k<=n;k++){const p=new T.Mesh(new T.BoxGeometry(1.2,hh,1.2),m.edge);p.position.set(-l.length/2+k*l.length/n,l.deckH+hh/2,3);g.add(p)}
     }
     // Large foreground glazing fins at the margins: transparent structure with bright edges.
+    // 038 · A fin never crosses a specimen: one whose glazing would overlap a carried object is left out.
     for(const [x,y,a] of [[-w*.02,h*.18,.5],[w*1.02,h*.62,-.42]]){
+      const x0=x<w/2?-w*.12:w*.86,x1=x<w/2?w*.14:w*1.12;
+      if(carriers.some(c=>c.x+c.w/2>x0&&c.x-c.w/2<x1&&c.y>y-h*.25-c.w*1.2&&c.y<y+h*.25+c.w*.2))continue;
       const fin=new T.Mesh(new T.PlaneGeometry(w*.16,h*.5),material("glass"));fin.material.opacity=.1;fin.position.set(x,-y,40);fin.rotation.y=a;near.add(fin);
       const e=new T.Mesh(new T.BoxGeometry(2,h*.5,2),m.edge);e.material=m.edge.clone();e.material.opacity=.35;e.position.set(x+Math.sign(w/2-x)*w*.07,-y,42);near.add(e);
     }
